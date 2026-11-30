@@ -1,12 +1,16 @@
-import { createServer } from 'node:http';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { createServer, get as httpGet, request as httpRequest } from 'node:http';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve, dirname, extname, posix } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { execFileSync } from 'node:child_process';
-import { get as httpsGet } from 'node:https';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { Agent as HttpsAgent, get as httpsGet, request as httpsRequest } from 'node:https';
+import { isIP } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
+import { inflateRawSync } from 'node:zlib';
 
 const html = readFileSync(new URL('./index.html', import.meta.url));
-const appVersion = '0.1.2';
+const appVersion = '0.1.3';
 const backgroundFiles = new Map([
   'airy-ivory','airy-mist','antique-letter','antique-bamboo',
   'forest-light','forest-sage','ink-cloud','ink-mountain'
@@ -17,6 +21,7 @@ const backgroundFiles = new Map([
 const databasePath = process.env.NOVEL_DATABASE || resolve('data/novels.sqlite');
 const port = Number(process.env.NOVEL_PORT || 4312);
 const origin = 'http://127.0.0.1:' + port;
+const aiSecretPath = resolve(dirname(databasePath),'.ai-key-secret');
 const modelPresets = {
   'ark-agent':'https://ark.cn-beijing.volces.com/api/plan/v3',
   'ark-platform':'https://ark.cn-beijing.volces.com/api/v3',
@@ -25,13 +30,15 @@ const modelPresets = {
   glm:'https://open.bigmodel.cn/api/paas/v4',
   kimi:'https://api.moonshot.cn/v1',
   ollama:'http://127.0.0.1:11434/v1',
-  openai:'https://api.openai.com/v1'
+  openai:'https://api.openai.com/v1',
+  gemini:'https://generativelanguage.googleapis.com/v1beta/openai'
 };
 const loopbackHosts = new Set(['127.0.0.1','localhost','[::1]']);
 const envAi = {
   key: process.env.NOVEL_AI_API_KEY?.trim(),
   base: process.env.NOVEL_AI_BASE_URL?.trim(),
-  model: process.env.NOVEL_AI_MODEL?.trim()
+  model: process.env.NOVEL_AI_MODEL?.trim(),
+  coverModel: process.env.NOVEL_AI_IMAGE_MODEL?.trim()
 };
 function modelEndpoint(base) {
   const url = new URL(base);
@@ -46,14 +53,52 @@ function modelEndpoint(base) {
   }
   return url;
 }
+function readAiSecret() {
+  mkdirSync(dirname(aiSecretPath),{ recursive:true });
+  let secret;
+  try {
+    secret = readFileSync(aiSecretPath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    secret = randomBytes(32);
+    try {
+      writeFileSync(aiSecretPath,secret,{ mode:0o600,flag:'wx' });
+    } catch (writeError) {
+      if (writeError.code !== 'EEXIST') throw writeError;
+      secret = readFileSync(aiSecretPath);
+    }
+    try { chmodSync(aiSecretPath,0o600); } catch {}
+  }
+  if (secret.length < 32) throw new Error('本机密钥文件无效');
+  return secret.subarray(0,32);
+}
+function encryptWithLocalSecret(value) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm',readAiSecret(),iv);
+  const encrypted = Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);
+  return ['local:v1',iv.toString('base64'),cipher.getAuthTag().toString('base64'),encrypted.toString('base64')].join(':');
+}
+function decryptWithLocalSecret(value) {
+  const [,version,iv,tag,encrypted] = value.split(':');
+  if (version !== 'v1' || !iv || !tag || !encrypted) throw new Error('本机密钥格式无效');
+  const decipher = createDecipheriv('aes-256-gcm',readAiSecret(),Buffer.from(iv,'base64'));
+  decipher.setAuthTag(Buffer.from(tag,'base64'));
+  return Buffer.concat([decipher.update(Buffer.from(encrypted,'base64')),decipher.final()]).toString('utf8');
+}
 function protectKey(value, decrypt = false) {
+  if (decrypt && value.startsWith('local:v1:')) return decryptWithLocalSecret(value);
   const method = decrypt ? 'Unprotect' : 'Protect';
   const command = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $bytes=[Convert]::FromBase64String([Console]::In.ReadToEnd()); $result=[Security.Cryptography.ProtectedData]::${method}($bytes,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Write([Convert]::ToBase64String($result))`;
   const input = decrypt ? value : Buffer.from(value, 'utf8').toString('base64');
-  const output = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
-    input, encoding: 'utf8', windowsHide: true, timeout: 10000, stdio: ['pipe', 'pipe', 'ignore']
-  }).trim();
-  return decrypt ? Buffer.from(output, 'base64').toString('utf8') : output;
+  try {
+    const output = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+      input, encoding: 'utf8', windowsHide: true, timeout: 10000, stdio: ['pipe', 'pipe', 'ignore']
+    }).trim();
+    return decrypt ? Buffer.from(output, 'base64').toString('utf8') : output;
+  } catch (error) {
+    if (decrypt) throw error;
+    return encryptWithLocalSecret(value);
+  }
 }
 async function readJson(request, limit) {
   const chunks = [];
@@ -65,6 +110,285 @@ async function readJson(request, limit) {
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
+async function readBuffer(request) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+function decodeBookBuffer(buffer) {
+  if (buffer[0] === 255 && buffer[1] === 254) return new TextDecoder('utf-16le').decode(buffer);
+  if (buffer[0] === 254 && buffer[1] === 255) return new TextDecoder('utf-16be').decode(buffer);
+  try { return new TextDecoder('utf-8',{ fatal:true }).decode(buffer); }
+  catch { return new TextDecoder('gb18030').decode(buffer); }
+}
+function zipEntries(buffer) {
+  let end = -1;
+  const stop = Math.max(0,buffer.length - 65557);
+  for (let i = buffer.length - 22; i >= stop; i--) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error('无法识别压缩文件结构');
+  const count = buffer.readUInt16LE(end + 10);
+  let position = buffer.readUInt32LE(end + 16);
+  const entries = new Map();
+  let totalSize = 0;
+  for (let i = 0; i < count; i++) {
+    if (position + 46 > buffer.length || buffer.readUInt32LE(position) !== 0x02014b50) {
+      throw new Error('压缩文件目录损坏');
+    }
+    const method = buffer.readUInt16LE(position + 10);
+    const compressedSize = buffer.readUInt32LE(position + 20);
+    const nameLength = buffer.readUInt16LE(position + 28);
+    const extraLength = buffer.readUInt16LE(position + 30);
+    const commentLength = buffer.readUInt16LE(position + 32);
+    const localOffset = buffer.readUInt32LE(position + 42);
+    const name = buffer.subarray(position + 46,position + 46 + nameLength).toString('utf8').replaceAll('\\','/');
+    position += 46 + nameLength + extraLength + commentLength;
+    if (!name || name.endsWith('/')) continue;
+    if (localOffset + 30 > buffer.length || buffer.readUInt32LE(localOffset) !== 0x04034b50) {
+      throw new Error('压缩文件条目损坏');
+    }
+    const localNameLength = buffer.readUInt16LE(localOffset + 26);
+    const localExtraLength = buffer.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    if (dataStart + compressedSize > buffer.length) throw new Error('压缩文件内容不完整');
+    const compressed = buffer.subarray(dataStart,dataStart + compressedSize);
+    let content;
+    if (method === 0) content = compressed;
+    else if (method === 8) content = inflateRawSync(compressed);
+    else continue;
+    totalSize += content.length;
+    if (totalSize > 128 * 1024 * 1024) throw new Error('压缩文件解压后过大');
+    entries.set(name,content);
+  }
+  return entries;
+}
+function zipResolve(base,href) {
+  const clean = decodeURIComponent(href.split('#')[0]).replaceAll('\\','/');
+  return posix.normalize(posix.join(posix.dirname(base),clean)).replace(/^\/+/,'');
+}
+function xmlToText(value) {
+  return decodeHtml(String(value ?? '')
+    .replace(/<w:tab\b[^>]*\/?>/gi,'\t')
+    .replace(/<w:br\b[^>]*\/?>/gi,'\n')
+    .replace(/<\/w:p>/gi,'\n')
+    .replace(/<[^>]+>/g,''))
+    .replace(/\r/g,'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function htmlToNovelText(source,fallbackTitle = '') {
+  const clean = String(source ?? '')
+    .replace(/<(script|style|noscript|svg|template)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
+    .replace(/<!--[\s\S]*?-->/g,' ');
+  const titleMatch = clean.match(/<title[^>]*>([\s\S]*?)<\/title>/i) ?? clean.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const title = htmlText(titleMatch?.[1] ?? '') || fallbackTitle;
+  const body = clean.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1]
+    ?? clean.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]
+    ?? clean.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1]
+    ?? clean;
+  const text = decodeHtml(body
+    .replace(/<br\b[^>]*\/?>/gi,'\n')
+    .replace(/<\/(?:p|div|section|article|main|h[1-6]|li|blockquote|tr|dd|dt)>/gi,'\n')
+    .replace(/<[^>]+>/g,''))
+    .replace(/\u00a0/g,' ')
+    .replace(/[ \t]+\n/g,'\n')
+    .replace(/\n{3,}/g,'\n\n')
+    .trim();
+  return { title:title || '在线小说', text };
+}
+function parseRtf(buffer) {
+  let value = decodeBookBuffer(buffer)
+    .replace(/\\u(-?\d+)\??/g,(_,number) => String.fromCharCode((Number(number) + 65536) % 65536))
+    .replace(/(?:\\'[0-9a-f]{2})+/gi,sequence => decodeBookBuffer(Buffer.from(
+      [...sequence.matchAll(/\\'([0-9a-f]{2})/gi)].map(match => Number.parseInt(match[1],16))
+    )));
+  return value
+    .replace(/\\par[d]?/gi,'\n')
+    .replace(/\\tab/gi,'\t')
+    .replace(/\\[a-z]+-?\d* ?/gi,'')
+    .replace(/[{}]/g,'')
+    .replace(/\r/g,'')
+    .replace(/[ \t]+\n/g,'\n')
+    .replace(/\n{3,}/g,'\n\n')
+    .trim();
+}
+function parseEpub(buffer,filename) {
+  const entries = zipEntries(buffer);
+  const container = entries.get('META-INF/container.xml')?.toString('utf8') ?? '';
+  const rootPath = container.match(/<rootfile\b[^>]*full-path="([^"]+)"/i)?.[1];
+  const opfPath = rootPath ? decodeHtml(rootPath) : [...entries.keys()].find(name => name.toLowerCase().endsWith('.opf'));
+  const opf = opfPath ? entries.get(opfPath)?.toString('utf8') ?? '' : '';
+  const title = htmlText(opf.match(/<dc:title\b[^>]*>([\s\S]*?)<\/dc:title>/i)?.[1] ?? '')
+    || filename.replace(/\.epub$/i,'') || 'EPUB 小说';
+  const manifest = new Map();
+  for (const match of opf.matchAll(/<item\b([^>]+)>/gi)) {
+    const attributes = match[1];
+    const id = attributes.match(/\bid="([^"]+)"/i)?.[1];
+    const href = attributes.match(/\bhref="([^"]+)"/i)?.[1];
+    if (id && href) manifest.set(id,decodeHtml(href));
+  }
+  let paths = [];
+  for (const match of opf.matchAll(/<itemref\b([^>]+)>/gi)) {
+    const idref = match[1].match(/\bidref="([^"]+)"/i)?.[1];
+    const href = manifest.get(idref);
+    if (href) paths.push(opfPath ? zipResolve(opfPath,href) : href);
+  }
+  if (!paths.length) paths = [...entries.keys()].filter(name => /\.(?:x?html?|htm)$/i.test(name)).sort();
+  const sections = paths.map(path => {
+    const content = entries.get(path);
+    return content ? htmlToNovelText(content.toString('utf8')).text : '';
+  }).filter(Boolean);
+  return { title,text:sections.join('\n\n').trim(),format:'EPUB' };
+}
+function parseDocx(buffer,filename) {
+  const entries = zipEntries(buffer);
+  const documentXml = entries.get('word/document.xml');
+  if (!documentXml) throw new Error('DOCX 中找不到正文');
+  return {
+    title:filename.replace(/\.docx$/i,'') || 'Word 小说',
+    text:xmlToText(documentXml.toString('utf8')),
+    format:'DOCX'
+  };
+}
+function decodeBookFile(buffer,filename) {
+  const extension = extname(filename).toLowerCase();
+  if (!buffer.length) throw new Error('文件为空');
+  if (extension === '.epub') return parseEpub(buffer,filename);
+  if (extension === '.docx') return parseDocx(buffer,filename);
+  if (['.html','.htm','.xhtml'].includes(extension)) {
+    const parsed = htmlToNovelText(decodeBookBuffer(buffer),filename.replace(/\.[^.]+$/,''));
+    return { ...parsed,format:'HTML' };
+  }
+  if (extension === '.rtf') return { title:filename.replace(/\.rtf$/i,''),text:parseRtf(buffer),format:'RTF' };
+  if (['.txt','.md','.markdown','.text'].includes(extension)) {
+    return { title:filename.replace(/\.[^.]+$/,'') || '未命名小说',text:decodeBookBuffer(buffer),format:extension.slice(1).toUpperCase() || 'TXT' };
+  }
+  const text = decodeBookBuffer(buffer);
+  const binaryRatio = [...buffer.subarray(0,Math.min(buffer.length,4096))].filter(byte => byte === 0).length / Math.min(buffer.length,4096);
+  if (binaryRatio > 0.02) throw new Error('暂不支持这个文件格式，请使用 TXT、Markdown、HTML、EPUB、DOCX 或 RTF');
+  return { title:filename.replace(/\.[^.]+$/,'') || '未命名小说',text,format:'文本' };
+}
+function validateImportUrl(value) {
+  let url;
+  try { url = new URL(value); }
+  catch { throw new Error('请输入有效的在线小说网址'); }
+  if (!['http:','https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('在线导入只支持公开的 HTTP 或 HTTPS 地址');
+  }
+  const hostname = url.hostname.replace(/^\[|\]$/g,'').toLowerCase();
+  const version = isIP(hostname);
+  const privateV4 = version === 4 && (
+    hostname === '0.0.0.0' || hostname.startsWith('10.') || hostname.startsWith('127.') ||
+    hostname.startsWith('169.254.') || hostname.startsWith('192.168.') ||
+    /^172\.(?:1[6-9]|2\d|3[01])\./.test(hostname)
+  );
+  const privateV6 = version === 6 && (
+    hostname === '::1' || hostname.startsWith('fc') || hostname.startsWith('fd') || hostname.startsWith('fe80:')
+  );
+  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local') ||
+      hostname.endsWith('.internal') || privateV4 || privateV6) {
+    throw new Error('在线导入不接受本机或内网地址');
+  }
+  return url;
+}
+async function importOnlineNovel(value) {
+  const { target,buffer,contentType } = await requestImportUrl(value);
+  const pathname = decodeURIComponent(target.pathname);
+  const extension = extname(pathname).toLowerCase();
+  if (contentType.includes('html') || ['', '.html', '.htm', '.xhtml'].includes(extension)) {
+    const parsed = htmlToNovelText(decodeBookBuffer(buffer),target.hostname);
+    return { ...parsed,format:'在线网页',sourceUrl:target.href };
+  }
+  const parsed = decodeBookFile(buffer,pathname.split('/').pop() || 'online-novel.txt');
+  return { ...parsed,sourceUrl:target.href };
+}
+function requestImportUrl(value,redirects = 0) {
+  const target = validateImportUrl(value);
+  return new Promise((resolve,reject) => {
+    const get = target.protocol === 'https:' ? httpsGet : httpGet;
+    const request = get({
+      protocol:target.protocol,
+      hostname:target.hostname,
+      port:target.port || undefined,
+      path:target.pathname + target.search,
+      insecureHTTPParser:true,
+      headers:{
+        'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+        'Accept':'text/html,application/xhtml+xml,text/plain,application/epub+zip,application/octet-stream',
+        'Accept-Language':'zh-CN,zh;q=0.9',
+        'Accept-Encoding':'identity'
+      }
+    }, response => {
+      if ([301,302,303,307,308].includes(response.statusCode)) {
+        response.resume();
+        const location = response.headers.location;
+        if (!location || redirects >= 4) {
+          reject(new Error('网址重定向次数过多'));
+          return;
+        }
+        resolve(requestImportUrl(new URL(location,target).href,redirects + 1));
+        return;
+      }
+      if (response.statusCode !== 200) {
+        response.resume();
+        reject(new Error('小说网址返回 HTTP ' + response.statusCode));
+        return;
+      }
+      const chunks = [];
+      let size = 0;
+      response.on('data',chunk => {
+        size += chunk.length;
+        if (size > 128 * 1024 * 1024) {
+          request.destroy(new Error('在线小说内容超过 128 MiB'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('end',() => resolve({
+        target,
+        buffer:Buffer.concat(chunks),
+        contentType:String(response.headers['content-type'] ?? '').toLowerCase()
+      }));
+    });
+    request.setTimeout(30000,() => request.destroy(new Error('小说网址响应超时')));
+    request.on('error',reject);
+  });
+}
+
+const fanqieMaleRankCategories = [
+  ['male','1141','西方奇幻'],
+  ['male-east-xianxia','1140','东方仙侠'],
+  ['male-scifi-apocalypse','8','科幻末世'],
+  ['male-urban-daily','261','都市日常'],
+  ['male-urban-cultivation','124','都市修真'],
+  ['male-urban-high-martial','1014','都市高武'],
+  ['male-history-ancient','273','历史古代'],
+  ['male-war-god-son-in-law','27','战神赘婿'],
+  ['male-urban-farming','263','都市种田'],
+  ['male-traditional-fantasy','258','传统玄幻'],
+  ['male-history-brainhole','272','历史脑洞'],
+  ['male-mystery-brainhole','539','悬疑脑洞'],
+  ['male-urban-brainhole','262','都市脑洞'],
+  ['male-fantasy-brainhole','257','玄幻脑洞'],
+  ['male-suspense-supernatural','751','悬疑灵异'],
+  ['male-war-spy','504','抗战谍战'],
+  ['male-games-sports','746','游戏体育'],
+  ['male-anime-derivative','718','动漫衍生'],
+  ['male-derivative','1016','男频衍生']
+];
+const fanqieMaleRankBoards = Object.fromEntries(fanqieMaleRankCategories.map(([key,categoryId,name]) => [
+  'fanqie-' + key,
+  {
+    title:'番茄小说 · 男频 · ' + name,
+    subtitle:'番茄男频阅读榜 · ' + name + '分类',
+    url:'https://fanqienovel.com/api/rank/category/list?app_id=1967&rank_list_type=3&offset=0&limit=20&category_id=' +
+      categoryId + '&rank_version=&gender=1&rankMold=2',
+    source:'番茄小说',
+    parser:'fanqie',
+    allowedHosts:['fanqienovel.com'],
+    pageUrl:'https://fanqienovel.com/rank/1_2_' + categoryId,
+    pageAllowedHosts:['fanqienovel.com']
+  }
+]));
 
 const rankingBoards = {
   'qimao-boy-hot': {
@@ -99,16 +423,7 @@ const rankingBoards = {
     parser:'category',
     allowedHosts:['www.qimao.com']
   },
-  'fanqie-male': {
-    title:'番茄小说 · 男频热榜',
-    subtitle:'番茄小说男频都市热榜',
-    url:'https://fanqienovel.com/api/rank/category/list?app_id=1967&rank_list_type=3&offset=0&limit=20&category_id=261&rank_version=&gender=1&rankMold=2',
-    source:'番茄小说',
-    parser:'fanqie',
-    allowedHosts:['fanqienovel.com'],
-    pageUrl:'https://fanqienovel.com/rank',
-    pageAllowedHosts:['fanqienovel.com']
-  },
+  ...fanqieMaleRankBoards,
   'fanqie-female': {
     title:'番茄小说 · 女频热榜',
     subtitle:'番茄小说女频热门作品',
@@ -120,44 +435,197 @@ const rankingBoards = {
     pageAllowedHosts:['fanqienovel.com']
   },
   'qidian-yuepiao': {
-    title:'起点读书 · 男频月票榜',
-    subtitle:'起点男频作品月度月票排行',
+    title:'起点读书 · 月榜',
+    subtitle:'起点月票榜，按月票投出数量排序',
     url:'https://m.qidian.com/rank/yuepiao/?chn=10',
     source:'起点读书',
     parser:'qidian',
-    allowedHosts:['m.qidian.com']
+    allowedHosts:['m.qidian.com'],
+    pageUrl:'https://www.qidian.com/rank/yuepiao/chn0/',
+    readerUrl:'https://www.qidian.com/rank/yuepiao/chn0/'
   },
   'qidian-hotsales': {
-    title:'起点读书 · 男频热销榜',
-    subtitle:'起点男频作品近期热销排行',
+    title:'起点读书 · 畅销榜',
+    subtitle:'起点近期畅销作品排行',
     url:'https://m.qidian.com/rank/hotsales/?chn=10',
     source:'起点读书',
     parser:'qidian',
-    allowedHosts:['m.qidian.com']
+    allowedHosts:['m.qidian.com'],
+    pageUrl:'https://www.qidian.com/rank/hotsales/',
+    readerUrl:'https://www.qidian.com/rank/hotsales/'
   },
-  'zhulang-weekly': {
-    title:'逐浪小说 · 周点击榜',
-    subtitle:'逐浪全站作品本周点击排行',
-    url:'https://www.zhulang.com/rank/visit/class/all/type/1.html',
+  'qidian-newfans': {
+    title:'起点读书 · 书友榜',
+    subtitle:'起点作品书友活跃与互动排行',
+    url:'https://m.qidian.com/rank/newfans/?chn=10',
+    source:'起点读书',
+    parser:'qidian',
+    allowedHosts:['m.qidian.com'],
+    pageUrl:'https://www.qidian.com/rank/newfans/',
+    readerUrl:'https://www.qidian.com/rank/newfans/'
+  },
+  'qidian-collect': {
+    title:'起点读书 · 收藏榜',
+    subtitle:'起点作品历史累计收藏排行',
+    url:'https://www.qidian.com/rank/collect/',
+    source:'起点读书',
+    parser:'qidian',
+    allowedHosts:['www.qidian.com'],
+    pageUrl:'https://www.qidian.com/rank/collect/',
+    readerUrl:'https://www.qidian.com/rank/collect/'
+  },
+  'qidian-female': {
+    title:'起点女生 · 女生榜',
+    subtitle:'起点女生频道榜单首页，综合榜取女生畅销榜',
+    url:'https://www.qdmm.com/rank/',
+    source:'起点女生',
+    parser:'qidian',
+    allowedHosts:['www.qdmm.com'],
+    pageUrl:'https://www.qdmm.com/rank/',
+    readerUrl:'https://www.qdmm.com/rank/hotsales/'
+  },
+  'qidian-female-yuepiao': {
+    title:'起点女生 · 女生月票榜',
+    subtitle:'起点女生作品月度月票排行',
+    url:'https://www.qdmm.com/rank/yuepiao/',
+    source:'起点女生',
+    parser:'qidian',
+    allowedHosts:['www.qdmm.com'],
+    pageUrl:'https://www.qdmm.com/rank/yuepiao/',
+    readerUrl:'https://www.qdmm.com/rank/yuepiao/'
+  },
+  'qidian-female-hot': {
+    title:'起点女生 · 女生热门榜',
+    subtitle:'起点女生热门单订作品排行',
+    url:'https://www.qdmm.com/rank/subscr/',
+    source:'起点女生',
+    parser:'qidian',
+    allowedHosts:['www.qdmm.com'],
+    pageUrl:'https://www.qdmm.com/rank/subscr/',
+    readerUrl:'https://www.qdmm.com/rank/subscr/'
+  },
+  'zhulang-male': {
+    title:'逐浪小说 · 男频榜单',
+    subtitle:'逐浪官网首页男频作品排行',
+    url:'https://www.zhulang.com/',
     source:'逐浪小说',
-    parser:'zhulang',
+    parser:'zhulang-home',
+    section:'男频榜单',
     allowedHosts:['www.zhulang.com']
   },
-  'zhulang-monthly': {
-    title:'逐浪小说 · 月点击榜',
-    subtitle:'逐浪全站作品本月点击排行',
-    url:'https://www.zhulang.com/rank/visit/class/all/type/2.html',
+  'zhulang-female': {
+    title:'逐浪小说 · 女频榜单',
+    subtitle:'逐浪官网首页女频作品排行',
+    url:'https://www.zhulang.com/',
     source:'逐浪小说',
-    parser:'zhulang',
+    parser:'zhulang-home',
+    section:'女频榜单',
     allowedHosts:['www.zhulang.com']
   },
-  'zhulang-total': {
-    title:'逐浪小说 · 总点击榜',
-    subtitle:'逐浪全站作品累计点击排行',
-    url:'https://www.zhulang.com/rank/visit/class/all/type/3.html',
+  'zhulang-hot': {
+    title:'逐浪小说 · 热销榜',
+    subtitle:'逐浪官网首页热销作品排行',
+    url:'https://www.zhulang.com/',
     source:'逐浪小说',
-    parser:'zhulang',
+    parser:'zhulang-home',
+    section:'热销榜',
     allowedHosts:['www.zhulang.com']
+  },
+  'zhulang-collection': {
+    title:'逐浪小说 · 收藏榜',
+    subtitle:'逐浪作品收藏数量排行',
+    url:'https://www.zhulang.com/rank/collection.html',
+    source:'逐浪小说',
+    parser:'zhulang-table',
+    allowedHosts:['www.zhulang.com']
+  },
+  'zhulang-reward': {
+    title:'逐浪小说 · 打赏榜',
+    subtitle:'逐浪作品打赏排行',
+    url:'https://www.zhulang.com/rank/reward.html',
+    source:'逐浪小说',
+    parser:'zhulang-table',
+    allowedHosts:['www.zhulang.com']
+  },
+  'zhulang-flower': {
+    title:'逐浪小说 · 鲜花榜',
+    subtitle:'逐浪作品鲜花排行',
+    url:'https://www.zhulang.com/rank/flower.html',
+    source:'逐浪小说',
+    parser:'zhulang-table',
+    allowedHosts:['www.zhulang.com']
+  },
+  '17k-subscribe-male': {
+    title:'17K小说 · 畅销榜 · 男生',
+    subtitle:'17K本周男生作品订阅金额排行',
+    url:'https://www.17k.com/top/refactor/top100/01_subscribe/01_subscribe__top_100_pc.html',
+    source:'17K小说',
+    parser:'17k',
+    gender:'male',
+    allowedHosts:['www.17k.com']
+  },
+  '17k-subscribe-female': {
+    title:'17K小说 · 畅销榜 · 女生',
+    subtitle:'17K本周女生作品订阅金额排行',
+    url:'https://www.17k.com/top/refactor/top100/01_subscribe/01_subscribe__top_100_pc.html',
+    source:'17K小说',
+    parser:'17k',
+    gender:'female',
+    allowedHosts:['www.17k.com']
+  },
+  '17k-recommend-male': {
+    title:'17K小说 · 推荐票榜 · 男生',
+    subtitle:'17K男生作品推荐票排行',
+    url:'https://www.17k.com/top/refactor/top100/14_recommend/14_recommend_top_100_pc.html',
+    source:'17K小说',
+    parser:'17k',
+    gender:'male',
+    allowedHosts:['www.17k.com']
+  },
+  '17k-recommend-female': {
+    title:'17K小说 · 推荐票榜 · 女生',
+    subtitle:'17K女生作品推荐票排行',
+    url:'https://www.17k.com/top/refactor/top100/14_recommend/14_recommend_top_100_pc.html',
+    source:'17K小说',
+    parser:'17k',
+    gender:'female',
+    allowedHosts:['www.17k.com']
+  },
+  '17k-popularity-male': {
+    title:'17K小说 · 人气榜 · 男生',
+    subtitle:'17K男生作品人气排行',
+    url:'https://www.17k.com/top/refactor/top100/18_popularityListScore/18_popularityListScore_top_100_pc.html',
+    source:'17K小说',
+    parser:'17k',
+    gender:'male',
+    allowedHosts:['www.17k.com']
+  },
+  '17k-popularity-female': {
+    title:'17K小说 · 人气榜 · 女生',
+    subtitle:'17K女生作品人气排行',
+    url:'https://www.17k.com/top/refactor/top100/18_popularityListScore/18_popularityListScore_top_100_pc.html',
+    source:'17K小说',
+    parser:'17k',
+    gender:'female',
+    allowedHosts:['www.17k.com']
+  },
+  '17k-bookshelf-male': {
+    title:'17K小说 · 收藏榜 · 男生',
+    subtitle:'17K男生作品收藏排行',
+    url:'https://www.17k.com/top/refactor/top100/10_bookshelf/10_bookshelf_top_100_pc.html',
+    source:'17K小说',
+    parser:'17k',
+    gender:'male',
+    allowedHosts:['www.17k.com']
+  },
+  '17k-bookshelf-female': {
+    title:'17K小说 · 收藏榜 · 女生',
+    subtitle:'17K女生作品收藏排行',
+    url:'https://www.17k.com/top/refactor/top100/10_bookshelf/10_bookshelf_top_100_pc.html',
+    source:'17K小说',
+    parser:'17k',
+    gender:'female',
+    allowedHosts:['www.17k.com']
   },
   'feilu-popular': {
     title:'飞卢小说 · 热门榜',
@@ -287,6 +755,82 @@ function publicPage(url, redirects = 3, allowedHosts = [], encoding = 'utf-8') {
     });
     request.setTimeout(15000, () => request.destroy(new Error('榜单来源响应超时')));
     request.on('error', reject);
+  });
+}
+
+function publicReaderPage(url) {
+  const proxyValue = process.env.HTTPS_PROXY || process.env.https_proxy ||
+    process.env.HTTP_PROXY || process.env.http_proxy;
+  if (!proxyValue) return publicPage(url,3,['r.jina.ai']);
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const proxy = new URL(proxyValue);
+    if (target.protocol !== 'https:' || target.hostname !== 'r.jina.ai') {
+      reject(new Error('不支持的公开文本读取地址'));
+      return;
+    }
+    const headers = { Host:target.hostname + ':443' };
+    if (proxy.username) {
+      const credentials = decodeURIComponent(proxy.username) + ':' + decodeURIComponent(proxy.password);
+      headers['Proxy-Authorization'] = 'Basic ' + Buffer.from(credentials).toString('base64');
+    }
+    const connectRequest = httpRequest({
+      hostname:proxy.hostname,
+      port:proxy.port || 80,
+      method:'CONNECT',
+      path:target.hostname + ':443',
+      headers
+    });
+    connectRequest.setTimeout(15000,() => connectRequest.destroy(new Error('代理连接超时')));
+    connectRequest.on('connect',(response,socket) => {
+      if (response.statusCode !== 200) {
+        socket.destroy();
+        reject(new Error('代理连接返回 HTTP ' + response.statusCode));
+        return;
+      }
+      const tlsSocket = tlsConnect({ socket, servername:target.hostname });
+      tlsSocket.setTimeout(30000,() => tlsSocket.destroy(new Error('公开文本读取超时')));
+      tlsSocket.once('secureConnect',() => {
+        const agent = new HttpsAgent({ keepAlive:false });
+        agent.createConnection = () => tlsSocket;
+        const request = httpsRequest({
+          hostname:target.hostname,
+          path:target.pathname + target.search,
+          method:'GET',
+          agent,
+          headers:{
+            Host:target.hostname,
+            'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+            Accept:'text/plain,text/markdown;q=0.9',
+            'Accept-Language':'zh-CN,zh;q=0.9',
+            'Accept-Encoding':'identity'
+          }
+        }, response => {
+          if (response.statusCode !== 200) {
+            response.resume();
+            reject(new Error('公开文本读取返回 HTTP ' + response.statusCode));
+            return;
+          }
+          const chunks = [];
+          let size = 0;
+          response.on('data',chunk => {
+            size += chunk.length;
+            if (size > 3 * 1024 * 1024) {
+              request.destroy(new Error('公开文本超过读取上限'));
+              return;
+            }
+            chunks.push(chunk);
+          });
+          response.on('end',() => resolve(new TextDecoder().decode(Buffer.concat(chunks))));
+        });
+        request.setTimeout(30000,() => request.destroy(new Error('公开文本读取超时')));
+        request.on('error',reject);
+        request.end();
+      });
+      tlsSocket.on('error',reject);
+    });
+    connectRequest.on('error',reject);
+    connectRequest.end();
   });
 }
 
@@ -425,9 +969,98 @@ function parseQidianRanking(html) {
   }).filter(item => item.title);
 }
 
+function parseQidianReaderRanking(markdown) {
+  const scoped = String(markdown ?? '');
+  const marker = /^\*\s+(\d+)\[!\[Image \d+: (.+?)在线阅读\]\(([^)\s]+)(?:\s+"[^"]*")?\)\]\(([^)\s]+)\)/gm;
+  const matches = [...scoped.matchAll(marker)];
+  return matches.map((match,index) => {
+    const nextIndex = matches[index + 1]?.index ?? scoped.length;
+    const block = scoped.slice(match.index,nextIndex);
+    const lines = block.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const authorMatch = block.match(/\[([^\]]+)\]\((?:https?:\/\/)?(?:my\.)?(?:qidian|qdmm)\.com\/author\/[^)]+\)/i);
+    const status = block.match(/\|_\s*(连载|完本)/)?.[1] ?? '';
+    const metaLine = lines.find(line =>
+      /(?:my\.)?(?:qidian|qdmm)\.com\/author\//i.test(line) && /(?:连载|完本)/.test(line)
+    ) ?? '';
+    const categories = [...metaLine.matchAll(
+      /\[([^\]]+)\]\((?:https?:\/\/)?(?:www\.)?(?:qidian|qdmm)\.com\/(?!author\/)[^)]+\)/gi
+    )].map(item => item[1]).filter(Boolean);
+    const metaIndex = lines.indexOf(metaLine);
+    const intro = metaIndex < 0 ? '' : lines.slice(metaIndex + 1).find(line =>
+      !line.startsWith('[') && !line.startsWith('*') && !line.startsWith('#') &&
+      !line.startsWith('!') && !line.includes('书籍详情') && !line.includes('加入书架')
+    ) ?? '';
+    const latestMatch = block.match(/\[最新更新\s+([^\]]+)\]\([^)]+\)(?:_·_)?\s*([0-9]{4}-[0-9]{2}-[0-9]{2}\s+[0-9:]+)?/);
+    const heat = block.match(/_([\d,]+)_\s*(月票|收藏|销量|字数|推荐)/)?.[0]?.replace(/_/g,'').trim() ?? '';
+    return {
+      rank:Number(match[1]) || index + 1,
+      title:decodeHtml(match[2]).replace(/在线阅读$/,'').trim(),
+      author:decodeHtml(authorMatch?.[1] ?? '').trim(),
+      categories,
+      status,
+      words:'',
+      intro:decodeHtml(intro),
+      cover:decodeHtml(match[3]),
+      url:decodeHtml(match[4]),
+      heat,
+      updated:latestMatch?.[2] ?? '',
+      latestChapter:decodeHtml(latestMatch?.[1] ?? '')
+    };
+  }).filter(item => item.title);
+}
+
+async function loadQidianItems(board) {
+  let directError;
+  try {
+    const html = await publicPage(board.url,3,board.allowedHosts,board.encoding);
+    const items = parseQidianRanking(html);
+    if (items.length >= 5) return items;
+    directError = new Error('起点页面未返回足够的作品');
+  } catch (error) {
+    directError = error;
+  }
+  if (board.readerUrl) {
+    try {
+      const markdown = await publicReaderPage('https://r.jina.ai/http://' + board.readerUrl);
+      const items = parseQidianReaderRanking(markdown);
+      if (items.length >= 5) return items;
+    } catch {}
+  }
+  throw directError ?? new Error('起点榜单读取失败');
+}
+
 function zhulangUrl(value) {
   try { return new URL(decodeHtml(value),'https://www.zhulang.com').href; }
   catch { return 'https://www.zhulang.com/'; }
+}
+function parseZhulangHomeRanking(html, section) {
+  const list = html.match(new RegExp('<h3>\\s*' + section + '\\s*</h3>\\s*<ol>([\\s\\S]*?)</ol>','i'))?.[1] ?? '';
+  const items = list.match(/<li>[\s\S]*?<\/li>/g) ?? [];
+  return items.map((item,index) => {
+    const rank = Number(htmlText(item.match(/<em[^>]*>\s*(\d+)\.\s*<\/em>/)?.[1] ?? '')) || index + 1;
+    const bookAnchor = item.match(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+    const title = htmlText(bookAnchor?.[2].match(/<h4[^>]*>([\s\S]*?)<\/h4>/)?.[1] ?? '')
+      || htmlText(bookAnchor?.[2].match(/<h4[^>]*title="([^"]*)"/)?.[1] ?? '');
+    if (!title) return undefined;
+    const metadata = htmlText(bookAnchor?.[2].match(/<span>([\s\S]*?)<\/span>/)?.[1] ?? '');
+    const [category, ...authorParts] = metadata.split('/');
+    const cover = decodeHtml(item.match(/<img[^>]*data-src="([^"]+)"/)?.[1]
+      ?? item.match(/<img[^>]*src="([^"]+)"/)?.[1] ?? '');
+    return {
+      rank,
+      title,
+      author:authorParts.join('/').trim(),
+      categories:category.trim() ? [category.trim()] : [],
+      status:'',
+      words:'',
+      intro:'',
+      cover:cover && cover !== 'https://s.zhulang.com/images/s.gif' ? cover : '',
+      url:zhulangUrl(bookAnchor?.[1]),
+      heat:section,
+      updated:'',
+      latestChapter:''
+    };
+  }).filter(Boolean);
 }
 function parseZhulangRanking(html) {
   const rows = html.match(/<tr>[\s\S]*?<\/tr>/g) ?? [];
@@ -439,7 +1072,6 @@ function parseZhulangRanking(html) {
     const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(match => match[1]);
     const categoryText = htmlText(cells[1] ?? '');
     const latest = htmlText(row.match(/<span class="gray">[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? '');
-    const clicks = htmlText(cells.at(-1) ?? '');
     return {
       rank,
       title,
@@ -450,9 +1082,46 @@ function parseZhulangRanking(html) {
       intro:'',
       cover:'',
       url:zhulangUrl(bookAnchor?.[1]),
-      heat:clicks ? '点击 ' + clicks : '',
+      heat:'',
       updated:htmlText(cells[3] ?? ''),
       latestChapter:latest
+    };
+  }).filter(Boolean);
+}
+
+function url17k(value) {
+  try { return new URL(decodeHtml(value),'https://www.17k.com').href; }
+  catch { return 'https://www.17k.com/'; }
+}
+function parse17kRanking(html, gender) {
+  const firstType = html.indexOf('<div class="TYPE"');
+  if (firstType < 0) return [];
+  const nextType = html.indexOf('<div class="TYPE"',firstType + 1);
+  const weekly = html.slice(firstType,nextType >= 0 ? nextType : undefined);
+  const boxes = [...weekly.matchAll(/<div class="BOX"[^>]*>([\s\S]*?)<\/div>/g)].map(match => match[1]);
+  const box = boxes[gender === 'female' ? 2 : 1] ?? '';
+  const rows = box.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) ?? [];
+  return rows.map((row,index) => {
+    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(match => match[1]);
+    if (cells.length < 7) return undefined;
+    const bookTag = cells[2].match(/<a[^>]*class="red"[^>]*>/i)?.[0] ?? '';
+    const href = bookTag.match(/href="([^"]+)"/)?.[1] ?? '';
+    const title = htmlText(bookTag.match(/title="([^"]*)"/)?.[1] ?? cells[2]);
+    if (!title) return undefined;
+    const category = htmlText(cells[1]).replace(/^\[|\]$/g,'');
+    return {
+      rank:Number(htmlText(cells[0])) || index + 1,
+      title,
+      author:htmlText(cells[5].match(/title="([^"]*)"/)?.[1] ?? cells[5]),
+      categories:category ? [category] : [],
+      status:htmlText(cells[6]),
+      words:'',
+      intro:'',
+      cover:'',
+      url:url17k(href),
+      heat:'',
+      updated:htmlText(cells[4]),
+      latestChapter:htmlText(cells[3].match(/title="([^"]*)"/)?.[1] ?? cells[3])
     };
   }).filter(Boolean);
 }
@@ -623,11 +1292,14 @@ async function loadRanking(id, force = false) {
       ]);
       items = parseFanqieRanking(data);
       font = parseFanqieFont(page);
+    } else if (board.parser === 'qidian') {
+      items = await loadQidianItems(board);
     } else {
       const html = await publicPage(board.url,3,board.allowedHosts,board.encoding);
       items = board.parser === 'category' ? parseQimaoCategory(html)
-        : board.parser === 'qidian' ? parseQidianRanking(html)
-        : board.parser === 'zhulang' ? parseZhulangRanking(html)
+        : board.parser === 'zhulang-home' ? parseZhulangHomeRanking(html,board.section)
+        : board.parser === 'zhulang-table' ? parseZhulangRanking(html)
+        : board.parser === '17k' ? parse17kRanking(html,board.gender)
         : board.parser === 'feilu' ? parseFeiluRanking(html)
         : board.parser === 'shuqi' ? parseShuqiRanking(html,board.section)
         : parseQimaoRanking(html);
@@ -747,8 +1419,133 @@ async function generate(request, send, clientSignal) {
     return send(502, { error: error.name === 'TimeoutError' ? '模型响应超时，请重试' : '无法获得模型响应，请核对模型地址和网络' });
   }
 }
+
+function imageGenerationEndpoint(ai) {
+  const url = new URL(ai.base);
+  url.pathname = url.pathname
+    .replace(/\/+$/, '')
+    .replace(/\/chat\/completions$/, '')
+    .replace(/\/models\/[^/]+(?::generateContent)?$/, '') + '/images/generations';
+  return url;
+}
+
+async function downloadGeneratedImage(source, clientSignal) {
+  let url;
+  try { url = new URL(source); }
+  catch { throw new Error('图片服务返回了无效的图片地址'); }
+  if (url.protocol !== 'https:') throw new Error('图片服务返回了不安全的图片地址');
+  const response = await fetch(url, {
+    redirect: 'error',
+    signal: AbortSignal.any([clientSignal,AbortSignal.timeout(60000)])
+  });
+  if (!response.ok) throw new Error('无法下载图片服务返回的封面');
+  const declaredSize = Number(response.headers.get('content-length'));
+  if (declaredSize > 12 * 1024 * 1024) throw new Error('生成图片超过 12 MB，请调整图片模型设置');
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!buffer.length || buffer.length > 12 * 1024 * 1024) throw new Error('生成图片为空或超过 12 MB');
+  const mime = (response.headers.get('content-type') || 'image/png').split(';')[0];
+  if (!/^image\//.test(mime)) throw new Error('图片服务没有返回图片内容');
+  return `data:${mime};base64,${buffer.toString('base64')}`;
+}
+
+function generatedImageData(payload) {
+  const item = payload?.data?.[0];
+  if (item?.b64_json) {
+    const mime = typeof item.mime_type === 'string' && /^image\//.test(item.mime_type)
+      ? item.mime_type : 'image/png';
+    return `data:${mime};base64,${item.b64_json}`;
+  }
+  if (item?.url) return item.url;
+  if (typeof payload?.image === 'string') return payload.image;
+  return '';
+}
+
+async function generateCover(request, send, clientSignal) {
+  let ai;
+  try {
+    const stored = readAi();
+    ai = stored ? { ...stored, key: stored.encryptedKey ? protectKey(stored.encryptedKey, true) : '' } : envAi;
+  } catch {
+    return send(503, { error: '当前用户无法读取 API Key，请在设置中重新填写' });
+  }
+  if (!ai.key || !ai.base) return send(503, { error: '请先在「设置 → AI 模型」保存 API 配置' });
+  if (!ai.coverModel) return send(503, { error: '请先在「设置 → AI 模型」填写封面图片模型 ID' });
+  if (ai.provider === 'ark-agent') {
+    return send(400, { error: 'Agent Plan 当前接入的是文本模型。制作封面请切换到火山方舟平台 API，并填写图片模型 ID。' });
+  }
+  if (!['ark-platform','openai','gemini','custom'].includes(ai.provider)) {
+    return send(400, { error: '当前接入方式暂不支持图片生成。请使用火山方舟平台 API、Gemini API、OpenAI API 或兼容图片接口。' });
+  }
+  const input = await readJson(request, 128 * 1024);
+  const prompt = typeof input?.prompt === 'string' ? input.prompt.trim() : '';
+  if (!prompt) return send(400, { error: '缺少封面生成提示词' });
+  try {
+    let image;
+    if (ai.provider === 'gemini') {
+      const model = ai.coverModel.replace(/^models\//,'');
+      const endpoint = new URL(
+        'https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent'
+      );
+      endpoint.searchParams.set('key',ai.key);
+      const upstream = await fetch(endpoint, {
+        method:'POST',
+        redirect:'error',
+        signal:AbortSignal.any([clientSignal,AbortSignal.timeout(180000)]),
+        headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({
+          contents:[{ role:'user', parts:[{ text:prompt }] }],
+          generationConfig:{ responseModalities:['TEXT','IMAGE'] }
+        })
+      });
+      if (!upstream.ok) {
+        return send(502, { error:'Gemini 图片服务返回 HTTP ' + upstream.status +
+          (upstream.status === 404 ? '。请核对图片模型 ID' : '。请检查 Key、模型权限和额度') });
+      }
+      const result = await upstream.json();
+      const part = result.candidates?.[0]?.content?.parts?.find(item => item.inlineData?.data);
+      if (!part) return send(502, { error:'Gemini 未返回图片，请确认所选模型支持图片输出' });
+      const mime = part.inlineData.mimeType || 'image/png';
+      image = `data:${mime};base64,${part.inlineData.data}`;
+    } else {
+      const endpoint = imageGenerationEndpoint(ai);
+      const body = {
+        model:ai.coverModel,
+        prompt,
+        n:1,
+        ...(ai.provider === 'ark-platform' ? { size:'2K', watermark:false } : { size:'1024x1536' })
+      };
+      const upstream = await fetch(endpoint, {
+        method:'POST',
+        redirect:'error',
+        signal:AbortSignal.any([clientSignal,AbortSignal.timeout(180000)]),
+        headers:{ Authorization:'Bearer ' + ai.key, 'Content-Type':'application/json' },
+        body:JSON.stringify(body)
+      });
+      if (!upstream.ok) {
+        return send(502, { error:'图片服务返回 HTTP ' + upstream.status +
+          (upstream.status === 404 ? '。请核对图片模型 ID 与接口地址' : '。请检查 Key、模型权限和额度') });
+      }
+      const result = await upstream.json();
+      image = generatedImageData(result);
+      if (!image) return send(502, { error:'图片服务未返回可用图片' });
+      if (!image.startsWith('data:')) image = await downloadGeneratedImage(image,clientSignal);
+    }
+    if (!/^data:image\/[a-z0-9.+-]+;base64,/i.test(image)) {
+      return send(502, { error:'图片服务返回了无法识别的图片内容' });
+    }
+    if (image.length > 16 * 1024 * 1024) return send(502, { error:'生成图片过大，请降低图片尺寸后重试' });
+    return send(200, { image });
+  } catch (error) {
+    if (clientSignal.aborted) return;
+    return send(502, { error:error.name === 'TimeoutError'
+      ? '图片生成超时，请稍后重试'
+      : error.message || '无法获得图片服务响应' });
+  }
+}
 mkdirSync(dirname(databasePath), { recursive: true });
 const db = new DatabaseSync(databasePath);
+db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
 db.exec(`
   CREATE TABLE IF NOT EXISTS workspace_values (
     key TEXT PRIMARY KEY,
@@ -756,7 +1553,18 @@ db.exec(`
   )
 `);
 const values = db.prepare('SELECT key, value FROM workspace_values');
+const lightweightValues = db.prepare(`
+  SELECT key, value FROM workspace_values
+  WHERE key NOT IN ('sources','analyses','archivedSources','archivedAnalyses')
+`);
 const getValue = db.prepare('SELECT value FROM workspace_values WHERE key = ?');
+let sourcesCache;
+function readSources() {
+  if (sourcesCache !== undefined) return sourcesCache;
+  const row = getValue.get('sources');
+  sourcesCache = row ? JSON.parse(row.value) : [];
+  return sourcesCache;
+}
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>]/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[char]));
 }
@@ -839,7 +1647,8 @@ const write = db.prepare(`
   ON CONFLICT(key) DO UPDATE SET value = excluded.value
 `);
 const deleteValue = db.prepare('DELETE FROM workspace_values WHERE key = ?');
-const keys = /^(?:works|idea|sources|clips|materials|materialCategories|analyses|archivedWorks|archivedSources|archivedAnalyses|writingStats|chapters:[\w-]+|plans:[\w-]+)$/;
+const keys = /^(?:works|idea|sources|clips|materials|materialCategories|analyses|archivedWorks|archivedSources|archivedAnalyses|writingStats|chapters:[\w-]+|volumes:[\w-]+|plans:[\w-]+)$/;
+const lazyWorkspaceKeys = new Set(['sources','analyses','archivedSources','archivedAnalyses']);
 const server = createServer(async (request, response) => {
   const send = (status, value) => {
     if (response.destroyed) return;
@@ -862,8 +1671,31 @@ const server = createServer(async (request, response) => {
   if (request.method === 'GET' && request.url === '/api/workspace') {
     return send(200, {
       version:appVersion,
-      ...Object.fromEntries(values.all().filter(row => keys.test(row.key)).map(row => [row.key, JSON.parse(row.value)]))
+      ...Object.fromEntries(lightweightValues.all()
+        .filter(row => keys.test(row.key) && !lazyWorkspaceKeys.has(row.key))
+        .map(row => [row.key, JSON.parse(row.value)]))
     });
+  }
+  if (request.method === 'GET' && request.url.startsWith('/api/workspace-data/')) {
+    const key = decodeURIComponent(request.url.slice('/api/workspace-data/'.length));
+    if (!lazyWorkspaceKeys.has(key)) return send(404,{ error:'工作区数据不存在' });
+    const row = getValue.get(key);
+    return send(200,row ? JSON.parse(row.value) : []);
+  }
+  if (request.method === 'GET' && request.url === '/api/source-index') {
+    return send(200,readSources().map((item,index) => ({
+      index,
+      title:item.title || '未命名小说',
+      url:item.url || '',
+      textLength:item.text?.length || 0
+    })));
+  }
+  if (request.method === 'GET' && request.url.startsWith('/api/source-item/')) {
+    const sourceIndex = Number(decodeURIComponent(request.url.slice('/api/source-item/'.length)));
+    if (!Number.isInteger(sourceIndex) || sourceIndex < 0) return send(400,{ error:'无效的小说编号' });
+    const item = readSources()[sourceIndex];
+    if (!item) return send(404,{ error:'参考小说不存在' });
+    return send(200,item);
   }
   if (request.method === 'GET' && request.url.startsWith('/api/rankings')) {
     const query = new URL(request.url,origin).searchParams;
@@ -882,7 +1714,10 @@ const server = createServer(async (request, response) => {
     const match = Object.keys(modelPresets).find(key => modelPresets[key] === base.replace(/\/+$/, '').replace(/\/chat\/completions$/, ''));
     const provider = stored?.provider ?? (match === 'ollama' ? 'custom' : match) ?? 'custom';
     return send(200, { base, provider, presets:modelPresets, model: stored?.model ?? envAi.model ?? '',
-      configured: Boolean(stored ? stored.encryptedKey || stored.provider === 'ollama' : envAi.key && envAi.base && envAi.model), saved: Boolean(stored) });
+      coverModel: stored?.coverModel ?? envAi.coverModel ?? '',
+      configured: Boolean(stored ? stored.encryptedKey || stored.provider === 'ollama' : envAi.key && envAi.base && envAi.model),
+      coverConfigured: Boolean((stored?.coverModel ?? envAi.coverModel) && (stored ? stored.encryptedKey : envAi.key)),
+      saved: Boolean(stored) });
   }
   const isDeleteWork = request.method === 'DELETE' && request.url.startsWith('/api/work/');
   const isDeleteWorkData = request.method === 'DELETE' && request.url.startsWith('/api/work-data/');
@@ -904,6 +1739,7 @@ const server = createServer(async (request, response) => {
         try {
           write.run('works',JSON.stringify(works.filter(item => item.id !== id)));
           deleteValue.run('chapters:' + id);
+          deleteValue.run('volumes:' + id);
           deleteValue.run('plans:' + id);
           db.exec('COMMIT');
         } catch (error) {
@@ -912,6 +1748,7 @@ const server = createServer(async (request, response) => {
         }
       } else {
         deleteValue.run('chapters:' + id);
+        deleteValue.run('volumes:' + id);
         deleteValue.run('plans:' + id);
       }
       return send(200,{ deleted:true });
@@ -921,15 +1758,40 @@ const server = createServer(async (request, response) => {
   }
   const isSettings = request.method === 'PUT' && request.url === '/api/ai/settings';
   const isGeneration = request.method === 'POST' && request.url === '/api/ai/generate';
-  if (!isSettings && !isGeneration && (request.method !== 'PUT' || !request.url.startsWith('/api/value/'))) return send(404, { error: '路径不存在' });
+  const isCoverGeneration = request.method === 'POST' && request.url === '/api/ai/cover';
+  const isImport = request.method === 'POST' && request.url === '/api/import-book';
+  if (!isSettings && !isGeneration && !isCoverGeneration && !isImport &&
+      (request.method !== 'PUT' || !request.url.startsWith('/api/value/'))) return send(404, { error: '路径不存在' });
   if (request.headers.origin !== origin || request.headers['content-type'] !== 'application/json') {
-    return send(403, { error: '无效的写入请求' });
+    if (!isImport || request.headers.origin !== origin) return send(403, { error: '无效的写入请求' });
   }
   try {
+    if (isImport) {
+      let book;
+      if (request.headers['content-type'] === 'application/json') {
+        const input = await readJson(request,16384);
+        if (!input || typeof input.url !== 'string' || !input.url.trim()) {
+          return send(400,{ error:'请填写在线小说网址' });
+        }
+        book = await importOnlineNovel(input.url.trim());
+      } else {
+        let filename = 'uploaded-novel.txt';
+        try { filename = decodeURIComponent(request.headers['x-file-name'] || filename); } catch {}
+        filename = filename.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(-180);
+        book = decodeBookFile(await readBuffer(request),filename);
+      }
+      if (!book.text?.trim()) return send(400,{ error:'没有从导入内容中识别到小说正文' });
+      return send(200,book);
+    }
     if (isGeneration) {
       const controller = new AbortController();
       response.once('close', () => { if (!response.writableFinished) controller.abort(); });
       return await generate(request, send, controller.signal);
+    }
+    if (isCoverGeneration) {
+      const controller = new AbortController();
+      response.once('close', () => { if (!response.writableFinished) controller.abort(); });
+      return await generateCover(request, send, controller.signal);
     }
     if (isSettings) {
       const input = await readJson(request, 16384);
@@ -937,6 +1799,7 @@ const server = createServer(async (request, response) => {
         return send(400, { error: '模型配置格式不正确' });
       }
       const { model, key } = Object.fromEntries(['model','key'].map(name => [name,input[name].trim()]));
+      const coverModel = typeof input.coverModel === 'string' ? input.coverModel.trim() : '';
       const provider = input.provider ?? 'custom';
       if (typeof provider !== 'string' || (provider !== 'custom' && !Object.hasOwn(modelPresets,provider))) {
         return send(400, { error: '请选择有效的接入方式' });
@@ -948,7 +1811,7 @@ const server = createServer(async (request, response) => {
       catch (error) { return send(400, { error: error instanceof TypeError ? '请输入有效的模型地址' : error.message }); }
       if (provider === 'ollama') {
         if (!loopbackHosts.has(endpoint.hostname)) return send(400, { error: 'Ollama 本机模式只接受本机地址' });
-        write.run('ai-settings', JSON.stringify({base,model,provider}));
+        write.run('ai-settings', JSON.stringify({base,model,provider,coverModel}));
         return send(200, { configured:true });
       }
       const existing = readAi();
@@ -964,8 +1827,8 @@ const server = createServer(async (request, response) => {
       }
       let encryptedKey;
       try { encryptedKey = key ? protectKey(key) : existing.encryptedKey; }
-      catch { return send(500, { error: 'Windows 无法加密 API Key，配置未保存' }); }
-      write.run('ai-settings', JSON.stringify({base,model,provider,encryptedKey}));
+      catch { return send(500, { error: '本机无法加密 API Key，配置未保存' }); }
+      write.run('ai-settings', JSON.stringify({base,model,provider,coverModel,encryptedKey}));
       return send(200, { configured: true });
     }
     const key = decodeURIComponent(request.url.slice('/api/value/'.length));
@@ -973,6 +1836,7 @@ const server = createServer(async (request, response) => {
     const value = await readJson(request, key === 'analyses' ? Infinity : 20 * 1024 * 1024);
     if (key === 'idea' ? typeof value !== 'string' : !Array.isArray(value)) return send(400, { error: '数据格式不正确' });
     write.run(key, JSON.stringify(value));
+    if (key === 'sources') sourcesCache = value;
     return send(200, { saved: true });
   } catch (error) {
     if (error instanceof RangeError) return send(413, { error: '数据超过保存上限' });

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小说工作台</title>
+<title>小鱼小说写作</title>
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
 :root{--paper:#f6f3ec;--white:#fcfaf5;--surface-alt:#f0eee5;--field:#fffdf8;--ink:#252923;--muted:#686c60;--line:#ddd9cd;--green:#29473b;--gold:#d0a969;--rail-bg:#eaece2;--rail-border:#d8ddcf;--rail-active:#dce8dd;--rail-active-border:#b8c9ba;--hover-bg:#faf9f3;--primary-bg:#29473b;--primary-text:#fff;--hero-bg:#233d32;--hero-text:#fff;--writing-overlay:rgba(246,243,236,.82);--writing-bg-image:none}
@@ -15,12 +15,12 @@ button.primary{background:var(--primary-bg);color:var(--primary-text);border-col
 h1,h2,h3,p{margin:0} h1,h2,.serif{font-family:"Noto Serif SC","Songti SC",SimSun,serif} h1{font-size:44px;line-height:1.2} h2{font-size:25px} h3{font-size:16px} p+ p{margin-top:8px}
 .shell{display:grid;grid-template-columns:195px minmax(0,1fr);min-height:100vh}
 .rail{background:var(--rail-bg);border-right:1px solid var(--rail-border);padding:30px 20px;display:flex;flex-direction:column;gap:34px}
-.rail-title{font-size:23px;font-weight:bold}.rail nav{display:grid;gap:8px}.rail button{text-align:left;background:transparent;border-color:transparent}.rail nav button[aria-current="page"]{background:var(--rail-active);border-color:var(--rail-active-border);color:var(--ink);font-weight:700;box-shadow:inset 4px 0 0 var(--green)}.rail nav button[aria-current="page"]:hover{background:var(--hover-bg);border-color:var(--rail-active-border)}.rail footer{margin-top:auto;color:var(--muted);font-size:13px}
+.rail-title{font-size:23px;font-weight:bold}.brand{display:flex;align-items:center;gap:9px;min-width:0}.brand-logo{width:40px;height:40px;flex:none;filter:drop-shadow(0 1px 1px rgba(27,36,31,.16))}.brand-name{font:700 17px/1.2 "Noto Serif SC","Songti SC",SimSun,serif;white-space:nowrap}.rail nav{display:grid;gap:8px}.rail button{text-align:left;background:transparent;border-color:transparent}.rail nav button[aria-current="page"]{background:var(--rail-active);border-color:var(--rail-active-border);color:var(--ink);font-weight:700;box-shadow:inset 4px 0 0 var(--green)}.rail nav button[aria-current="page"]:hover{background:var(--hover-bg);border-color:var(--rail-active-border)}.rail footer{margin-top:auto;color:var(--muted);font-size:13px}
 main{min-width:0}.top{height:66px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:0 34px;color:var(--muted)}.page{max-width:1320px;margin:auto;padding:35px 34px 52px}
 .hero{background:#233d32;color:#fff;padding:32px 36px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px;border-bottom:5px solid #b18b54}.hero p{color:#dae5da;margin-top:9px}.hero button{background:#ead5ac;border-color:#ead5ac;color:#24382e}
 .home-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:20px}.stack{display:grid;gap:20px}
 .panel{background:var(--white);border:1px solid var(--line);border-radius:10px;padding:23px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.muted,small{color:var(--muted)}.small{font-size:13px}
-.book{display:grid;grid-template-columns:100px minmax(0,1fr);gap:20px;align-items:center;margin-top:22px}.cover{min-height:145px;background:#314c41;color:#f2e0bc;border:5px double #bd9d65;display:grid;place-items:center;font:23px SimSun,serif;writing-mode:vertical-rl;letter-spacing:5px}.book p{margin:7px 0 14px}
+.book{display:grid;grid-template-columns:100px minmax(0,1fr);gap:20px;align-items:center;margin-top:22px}.cover{height:145px;overflow:hidden;background:#314c41;color:#f2e0bc;border:5px double #bd9d65;display:grid;place-items:center;font:23px SimSun,serif;writing-mode:vertical-rl;letter-spacing:5px}.cover img{display:block;width:100%;height:100%;object-fit:cover;writing-mode:horizontal-tb}.book p{margin:7px 0 14px}
 .books-pagination{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.books-pagination button{padding:6px 11px}.books-pagination button:disabled{opacity:.42;cursor:default}.books-pagination span{min-width:92px;text-align:center;color:var(--muted);font-size:13px}
 .item-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.book-actions{display:flex;gap:8px;flex-wrap:wrap}.danger{color:#8b302c;border-color:#d9bbb6}.danger:hover{background:#fbefed;border-color:#b76860}
 .rename-synopsis{padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-alt);white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto}.rename-suggestions{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.rename-suggestions button{padding:6px 10px}.rename-suggestions button[aria-pressed=true]{background:var(--rail-active);border-color:var(--rail-active-border)}
@@ -31,11 +31,12 @@ textarea,input[type=text],input[type=url],#modelKey{display:block;width:100%;bor
 .style-preset-tools{margin:0 0 18px;padding:14px 16px;background:#eef1e9;border:1px solid var(--line);border-radius:9px}.style-preset-tools label{margin:0}.style-preset-tools select,.chapter-style-picker select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fffdf8}.style-preset-preview{margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.style-preset-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.stat-card{padding:18px;border:1px solid var(--line);border-radius:9px;background:#fffdf8}.stat-card strong{display:block;font:34px/1.2 Georgia,serif;color:var(--green)}.stat-card span{display:block;margin-top:5px;color:var(--muted);font-size:13px}.stats-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.stats-list{display:grid;gap:8px;margin-top:14px}.stats-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.stats-row div{min-width:0}.stats-row strong,.stats-row small{overflow-wrap:anywhere}.stats-row>span{white-space:nowrap;color:#8a714a;font-weight:700}.stats-empty{padding:20px 0;color:var(--muted)}
 .editor-layout{margin:10px 0 14px;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#f8f6ef}.editor-layout summary{cursor:pointer;font-weight:600}.editor-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.editor-controls label{min-width:0;margin:0}.editor-controls input,.editor-controls select{width:100%;padding:6px 7px;border:1px solid var(--line);border-radius:6px;background:#fffdf8}.editor-controls .wide{grid-column:1/-1}.editor-layout-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.editor-layout-actions button{padding:5px 9px;font-size:12px}
-.desk{display:grid;grid-template-columns:195px minmax(0,1fr) 225px;min-height:calc(100vh - 66px)}.chapters,.context{padding:20px 15px;background:#f0eee5}.chapters{border-right:1px solid var(--line)}.context{border-left:1px solid var(--line)}.chapters button{width:100%;margin-top:8px;text-align:left}.editor{min-width:0;padding:20px}.toolbar{margin-bottom:15px}.sheet{max-width:760px;margin:auto;background:var(--white);padding:26px;border:1px solid var(--line);border-radius:8px}.sheet input{font-size:25px;font-weight:bold}.sheet textarea{min-height:395px;font:18px/2.05 SimSun,serif;border:0;background:transparent;padding:16px 0}.context p{margin-top:10px}.context h3:not(:first-child){margin-top:22px}
+.desk{display:grid;grid-template-columns:195px minmax(0,1fr) 225px;min-height:calc(100vh - 66px)}.chapters,.context{padding:20px 15px;background:#f0eee5}.chapters{border-right:1px solid var(--line)}.context{border-left:1px solid var(--line)}.chapters button{width:100%;margin-top:8px;text-align:left}.volume-tools{display:grid;gap:8px;margin:10px 0 14px}.volume-tools label{margin:0}.volume-tools select{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:7px;background:#fffdf8}.volume-empty{margin:12px 0;padding:12px;border:1px dashed var(--line);border-radius:7px;color:var(--muted);font-size:13px;text-align:center}.chapter-volume-label{display:block;margin-top:2px;color:var(--muted);font-size:12px;font-weight:400}.editor{min-width:0;padding:20px}.toolbar{margin-bottom:15px}.sheet{max-width:760px;margin:auto;background:var(--white);padding:26px;border:1px solid var(--line);border-radius:8px}.sheet input{font-size:25px;font-weight:bold}.sheet textarea{min-height:395px;font:18px/2.05 SimSun,serif;border:0;background:transparent;padding:16px 0}.context p{margin-top:10px}.context h3:not(:first-child){margin-top:22px}
 .writing-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:15px}.writing-work-picker{display:grid;grid-template-columns:minmax(130px,.85fr) minmax(180px,1.15fr);gap:8px;flex:0 1 470px;min-width:320px}.writing-book-search,.writing-book-selector{min-width:0;margin:0}.writing-book-search input,.writing-book-selector select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fffdf8}.writing-actions{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 260px}
 @media(max-width:760px){.writing-work-picker{grid-template-columns:1fr;min-width:0;flex-basis:100%}}
 .import-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:20px}.list{margin:12px 0}.list label{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)}
 .source-import summary{cursor:pointer;font-weight:600}.source-import[open] summary{margin-bottom:14px}
+.url-import-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}.url-import-form label{margin:0}.url-import-form input{min-width:0}.url-import-form button{white-space:nowrap}.import-status{min-height:1.6em;margin-top:8px}.import-supported{margin-top:8px;line-height:1.7}
 .source-reader{margin-top:20px;padding:0;min-width:0}
 .analysis-grid{display:grid;grid-template-columns:minmax(200px, .85fr) minmax(300px, 1.5fr) minmax(225px, 1fr);gap:16px;align-items:stretch}
 .analysis-grid>.panel{min-width:0;display:flex;flex-direction:column;align-items:stretch}
@@ -52,7 +53,7 @@ textarea,input[type=text],input[type=url],#modelKey{display:block;width:100%;bor
 @media(max-width:1120px){.analysis-grid{grid-template-columns:minmax(180px,.75fr) minmax(0,1.55fr)}#analysisReports{grid-column:2}}
 @media(max-width:720px){.analysis-grid{grid-template-columns:minmax(0,1fr)}#analysisReports{grid-column:auto}#analysisChapterList{contain:none;min-height:0;max-height:21rem}}
 @media(max-width:980px){.archive-grid{grid-template-columns:1fr}}
-.ranking-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}.ranking-side{position:sticky;top:18px}.ranking-source{margin-top:6px}.ranking-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:14px}.ranking-sources button{width:100%;padding:7px 9px}.ranking-sources button[aria-pressed=true]{background:#dce8dd;border-color:#9eb39f;color:#173e2d;font-weight:700}.ranking-boards{display:grid;gap:6px;margin-top:16px}.ranking-boards button{width:100%;text-align:left}.ranking-boards button[hidden]{display:none}.ranking-side-note{margin-top:16px;line-height:1.7;overflow-wrap:anywhere}.ranking-source-font .ranking-title,.ranking-source-font .ranking-byline,.ranking-source-font .ranking-intro,.ranking-source-font .ranking-meta{font-family:var(--ranking-source-font)}
+.ranking-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}.ranking-side{position:sticky;top:18px}.ranking-source{margin-top:6px}.ranking-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:14px}.ranking-sources button{width:100%;padding:7px 9px}.ranking-sources button[aria-pressed=true]{background:#dce8dd;border-color:#9eb39f;color:#173e2d;font-weight:700}.ranking-boards{display:grid;gap:6px;max-height:calc(100vh - 260px);margin-top:16px;overflow-y:auto;padding-right:4px}.ranking-boards button{width:100%;text-align:left}.ranking-boards button[hidden]{display:none}.ranking-side-note{margin-top:16px;line-height:1.7;overflow-wrap:anywhere}.ranking-source-font .ranking-title,.ranking-source-font .ranking-byline,.ranking-source-font .ranking-intro,.ranking-source-font .ranking-meta{font-family:var(--ranking-source-font)}
 .ranking-main{min-width:0}.ranking-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:16px}.ranking-head>div:first-child{min-width:0}.ranking-head h2{overflow-wrap:anywhere}.ranking-actions{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}.ranking-actions a{color:var(--green);text-underline-offset:3px}.ranking-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:16px}.ranking-tools label{margin:0}.ranking-status{margin-top:12px;min-height:1.6em}.ranking-list{display:grid;gap:10px;margin-top:14px}.ranking-card{display:grid;grid-template-columns:46px 88px minmax(0,1fr);gap:14px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:9px;background:#fffdf8;color:inherit;text-decoration:none;cursor:pointer}.ranking-card:hover{border-color:#9eb39f;background:#faf9f3}.ranking-card:focus-visible{outline:2px solid #577761;outline-offset:2px}.ranking-rank{align-self:start;text-align:center;font:700 25px/1.2 Georgia,serif;color:#8a714a;padding-top:5px}.ranking-card:nth-child(-n+3) .ranking-rank{color:var(--green)}.ranking-cover{width:88px;height:116px;object-fit:cover;border-radius:4px;background:#e7e2d6}.ranking-cover-placeholder{width:88px;height:116px;display:grid;place-items:center;border-radius:4px;background:#e7e2d6;color:#6f7569;font:18px/1.4 SimSun,serif;text-align:center;padding:8px}.ranking-info{min-width:0}.ranking-title{display:inline-block;color:var(--ink);font:700 20px/1.4 SimSun,serif;text-decoration:none;overflow-wrap:anywhere}.ranking-card:hover .ranking-title{color:var(--green)}.ranking-byline{margin-top:3px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.ranking-intro{margin-top:8px;color:#3e443c;line-height:1.7;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ranking-meta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:9px;color:var(--muted);font-size:13px}.ranking-meta strong{color:#8a714a;font-weight:600}.ranking-empty{padding:42px 20px;text-align:center;color:var(--muted)}
 #refreshRanking:disabled,#clearRankingSearch:disabled,.ranking-boards button:disabled{opacity:.55;cursor:default}
 @media(max-width:900px){.ranking-layout{grid-template-columns:1fr}.ranking-side{position:static}.ranking-boards{grid-template-columns:repeat(2,minmax(0,1fr))}.ranking-side-note{margin-top:12px}}
@@ -62,14 +63,15 @@ textarea,input[type=text],input[type=url],#modelKey{display:block;width:100%;bor
 .reader-actions{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}.reader-actions button:disabled{opacity:.55;cursor:default}
 .reader-paper{max-width:44em;margin:auto;padding:clamp(22px,5vw,58px) clamp(18px,4vw,42px);font-size:18px}
 .reader-paper h2{margin-bottom:20px;overflow-wrap:anywhere}.reader-prose{font-family:"Noto Serif SC","Songti SC",SimSun,serif;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;min-height:12em}.reader-prose::selection{background:#d8e6d6;color:#20382d}
-.source-search{flex-basis:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) auto auto;align-items:end;gap:8px}.source-search select,.source-search input{padding:7px 9px}.source-search button{white-space:nowrap}.source-search-status{grid-column:1/-1}.reader-prose mark{background:#f4db9d;color:inherit;scroll-margin-top:16rem}.reader-prose mark::selection{background:#bad6b7}
-@media(max-width:850px){.reader-tools{position:static}.source-search{grid-template-columns:1fr 1fr}.source-search .search-keyword{grid-column:1/-1}.reader-prose mark{scroll-margin-top:2rem}}
+.source-search{flex-basis:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) auto auto;align-items:end;gap:8px}.source-search select,.source-search input{padding:7px 9px}.source-search button{white-space:nowrap}.source-search-status{grid-column:1/-1}.reader-prose mark{background:#f4db9d;color:inherit;scroll-margin-top:16rem}.reader-prose mark::selection{background:#bad6b7}.source-pagination{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.source-pagination button{padding:5px 10px}.source-pagination button:disabled{opacity:.42;cursor:default}.source-pagination span{min-width:150px;text-align:center;color:var(--muted);font-size:13px}
+@media(max-width:850px){.reader-tools{position:static}.source-search{grid-template-columns:1fr 1fr}.source-search .search-keyword{grid-column:1/-1}.reader-prose mark{scroll-margin-top:2rem}.url-import-form{grid-template-columns:1fr}}
 .material-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.material-filters details{min-width:0;border:1px solid var(--line);border-radius:7px;padding:8px 10px}.material-filters summary{cursor:pointer}.filter-options{max-height:12rem;overflow:auto}.filter-options label{display:flex;align-items:start;gap:6px;margin:7px 0;overflow-wrap:anywhere}
 .material-pagination{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.material-pagination button{padding:5px 10px}.material-pagination span{min-width:94px;text-align:center;color:var(--muted);font-size:13px}.material-pagination button:disabled,.filter-pagination button:disabled{opacity:.42;cursor:default}.filter-pagination{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.filter-pagination button{padding:3px 7px;font-size:12px}.filter-pagination span{min-width:72px;text-align:center;color:var(--muted);font-size:12px}
 .material-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.material-tags button{padding:3px 8px;font-size:13px;overflow-wrap:anywhere;max-width:100%}.material-tags button[aria-pressed=true]{background:#e4ece2;border-color:var(--green)}
 #clipPreview{max-height:36vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-block:1px solid var(--line);padding:12px 0;margin:12px 0}
 #aiDialog{width:min(720px,94vw)}#aiFields{border:0;margin:0;padding:0;min-width:0}#aiMaterialList{max-height:240px;overflow:auto}.ai-material-row{padding:8px 0;border-bottom:1px solid var(--line)}.ai-material-row label{display:flex;align-items:start;gap:8px;margin:0}.ai-material-row p,.ai-original{white-space:pre-wrap;overflow-wrap:anywhere}.ai-original{max-height:130px;overflow:auto;margin:8px 0}.ai-material-row details{font-size:13px;margin:5px 0 0 22px}.ai-request{background:#e4ece2;color:#223e31;padding:8px 12px;border-radius:7px;margin:10px 0}
 .ai-compare{display:grid;gap:12px}.ai-compare:has(#compareOriginal:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.ai-compare textarea{margin:4px 0;min-height:180px}.ai-compare textarea[readonly]{background:#f0eee5}
+.gemini-bridge{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-alt)}.gemini-bridge h3{font-size:16px;margin-bottom:4px}.gemini-bridge p{margin-bottom:8px}.gemini-bridge .row{justify-content:flex-start}.gemini-bridge a{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:6px;background:var(--white);color:var(--ink);text-decoration:none}.gemini-links{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.gemini-links a{color:var(--green);text-underline-offset:3px}
 @media(max-width:620px){.ai-compare:has(#compareOriginal:not([hidden])){grid-template-columns:1fr}}
 .context details{margin:12px 0;border-bottom:1px solid var(--line);padding-bottom:8px}.context summary{cursor:pointer;font-weight:600}.context .notes{white-space:pre-wrap;overflow-wrap:anywhere}.context>button{margin-top:10px}
 .theme-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}.theme-card{min-width:0;padding:12px;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--white)}.theme-card[aria-pressed=true]{border-color:var(--green);box-shadow:0 0 0 2px color-mix(in srgb,var(--green) 22%,transparent)}.theme-card strong,.theme-card span{display:block}.theme-card span{margin-top:5px;color:var(--muted);font-size:13px}.theme-swatch{height:54px;margin-bottom:10px;border:1px solid var(--line);border-radius:7px}.theme-swatch.airy{background:linear-gradient(135deg,#f6f3ec 0 62%,#29473b 62%)}.theme-swatch.antique{background:linear-gradient(135deg,#eee2ce 0 62%,#6d4e2e 62%)}.theme-swatch.forest{background:linear-gradient(135deg,#e9f0e8 0 62%,#3c654d 62%)}.theme-swatch.ink{background:linear-gradient(135deg,#141a1a 0 62%,#9fc2aa 62%)}
@@ -78,14 +80,29 @@ html[data-theme] .rail{background:var(--rail-bg);border-color:var(--rail-border)
 @media(max-width:900px){.theme-grid,.background-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.theme-grid,.background-grid{grid-template-columns:1fr}}
 dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;padding:25px;background:var(--white);color:var(--ink)}dialog::backdrop{background:#20282085}dialog textarea{margin:12px 0} #status{position:fixed;bottom:18px;right:24px;background:#243b31;color:#fff;padding:9px 14px;border-radius:7px;max-width:85vw}
+#coverDialog{width:min(920px,94vw)}.cover-dialog-grid{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:22px;align-items:start}.cover-preview-frame{position:sticky;top:0;display:grid;place-items:center;min-height:360px;border:1px solid var(--line);border-radius:9px;background:var(--surface-alt);overflow:hidden}.cover-preview-frame img{display:block;width:100%;max-height:72vh;object-fit:contain}.cover-preview-empty{padding:36px 20px;text-align:center;color:var(--muted)}.cover-basis{max-height:180px;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-alt);white-space:pre-wrap;overflow-wrap:anywhere}.cover-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.cover-spinner{display:inline-block;width:14px;height:14px;margin-right:7px;border:2px solid color-mix(in srgb,var(--green) 30%,transparent);border-top-color:var(--green);border-radius:50%;vertical-align:-2px;animation:cover-spin .8s linear infinite}@keyframes cover-spin{to{transform:rotate(360deg)}}
+@media(max-width:700px){.cover-dialog-grid{grid-template-columns:1fr}.cover-preview-frame{position:static;min-height:0}.cover-preview-frame img{max-height:48vh}}
 @media(max-width:1050px){.desk{grid-template-columns:140px minmax(0,1fr)}.context{grid-column:2}.shell{grid-template-columns:155px minmax(0,1fr)}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.stats-columns{grid-template-columns:1fr}}
-@media(max-width:720px){.shell,.home-grid,.import-grid{display:block}.rail{padding:12px;gap:8px}.rail nav{display:flex;flex-wrap:wrap}.rail footer{display:none}.page{padding:20px 14px}.hero{padding:20px}.hero h1{font-size:29px}.stack,.import-grid>aside{margin-top:14px}.desk{grid-template-columns:108px minmax(0,1fr)}.editor,.sheet{padding:10px}.top{padding:0 14px}}
+@media(max-width:720px){.shell,.home-grid,.import-grid{display:block}.rail{padding:12px;gap:8px}.brand-logo{width:34px;height:34px}.brand-name{font-size:15px}.rail nav{display:flex;flex-wrap:wrap}.rail footer{display:none}.page{padding:20px 14px}.hero{padding:20px}.hero h1{font-size:29px}.stack,.import-grid>aside{margin-top:14px}.desk{grid-template-columns:108px minmax(0,1fr)}.editor,.sheet{padding:10px}.top{padding:0 14px}}
 </style>
 <body>
 <div class="shell">
 <aside class="rail">
-  <div class="rail-title serif">小说工作台</div>
+  <div class="rail-title brand" aria-label="小鱼小说写作">
+    <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-hidden="true">
+      <circle cx="32" cy="32" r="28" fill="#fffdf7" stroke="#9b743d" stroke-width="4"/>
+      <path d="M32 7a25 25 0 0 1 0 50 12.5 12.5 0 0 1 0-25 12.5 12.5 0 0 0 0-25Z" fill="#1f2a24"/>
+      <g stroke-linejoin="round">
+        <circle cx="39" cy="20" r="4.1" fill="#fffdf7" stroke="#1f2a24" stroke-width="1.5"/>
+        <circle cx="39.4" cy="20.4" r="1.55" fill="#1f2a24"/>
+        <circle cx="25" cy="44" r="4.1" fill="#1f2a24" stroke="#fffdf7" stroke-width="1.5"/>
+        <circle cx="24.6" cy="43.6" r="1.55" fill="#fffdf7"/>
+      </g>
+      <path d="M12 17c2.8-4.4 6.8-7.8 11.5-9.7M52 47c-2.8 4.4-6.8 7.8-11.5 9.7" fill="none" stroke="#c49a5c" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <span class="brand-name">小鱼小说写作</span>
+  </div>
   <nav aria-label="工作区">
     <button data-page="home">首页与书架</button>
     <button data-page="plan">分步建书</button>
@@ -99,7 +116,7 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
     <button data-page="themes">主题</button>
     <button data-page="settings">设置</button>
   </nav>
-  <footer><span id="appVersion">v0.1.2</span> · 本地版</footer>
+  <footer><span id="appVersion">v0.1.3</span> · 本地版</footer>
 </aside>
 <main>
   <header class="top"><span id="location"></span><span>本地工作区</span></header>
@@ -140,7 +157,15 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
   </section>
   <section id="write" hidden>
     <div class="desk">
-      <aside class="chapters"><h3>卷章目录</h3><p class="muted small">第一卷 · 回港</p><div id="chapterList"></div><button id="addChapter">＋ 新建章</button></aside>
+      <aside class="chapters">
+        <h3>卷章目录</h3>
+        <div class="volume-tools">
+          <label><span class="muted small">筛选卷</span><select id="writingVolumeFilter"></select></label>
+          <button type="button" id="addVolume">＋ 新建卷</button>
+        </div>
+        <div id="chapterList"></div>
+        <button id="addChapter">＋ 新建章</button>
+      </aside>
       <article class="editor"><div class="writing-toolbar">
         <div class="writing-work-picker">
           <label class="writing-book-search"><span class="muted small">搜索作品</span><input type="search" id="writingWorkSearch" placeholder="输入书名"></label>
@@ -186,8 +211,13 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
     <header class="intro"><h1>参考小说</h1><p class="muted">导入后可选取章节片段，保存在素材库。</p></header>
     <details class="panel source-import" id="sourceImport" open>
       <summary>导入小说</summary>
-        <form id="urlForm"><label><span>七猫小说链接</span><input id="sourceUrl" type="url" disabled placeholder="七猫网址导入待接入"></label></form>
-        <label style="margin-top:14px"><span>或选择本地 TXT</span><input id="txtFile" type="file" accept=".txt,text/plain"></label>
+        <form id="urlForm" class="url-import-form">
+          <label><span>在线小说网址</span><input id="sourceUrl" type="url" placeholder="粘贴公开小说章节或整本阅读页地址" required></label>
+          <button type="submit" id="importSourceUrl">读取网址</button>
+        </form>
+        <label style="margin-top:14px"><span>或选择本地小说文件</span><input id="txtFile" type="file" accept=".txt,.md,.markdown,.html,.htm,.xhtml,.epub,.docx,.rtf,text/plain,text/markdown,text/html,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf"></label>
+        <p class="muted small import-supported">支持 TXT、Markdown、HTML、EPUB、DOCX、RTF。在线网页需可公开访问，登录页、验证码页和依赖脚本动态渲染的页面可能无法直接读取。</p>
+        <p class="import-status muted small" id="sourceImportStatus" role="status"></p>
         <div id="importPreview" hidden><h3>选择要导入的章节</h3><div class="list" id="importList"></div><button class="primary" id="importSelected">导入所选章节</button></div>
     </details>
     <article class="panel source-reader" id="sourceReader" hidden>
@@ -212,6 +242,13 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
       <div class="reader-paper">
         <h2 id="sourceTitle"></h2>
         <div id="sourceText" class="reader-prose" tabindex="0" aria-labelledby="sourceTitle"></div>
+        <nav class="source-pagination" id="sourcePagination" aria-label="正文分页" hidden>
+          <button type="button" id="sourceFirstPage">首页</button>
+          <button type="button" id="sourcePreviousPage">上一页</button>
+          <span id="sourcePageStatus">第 1 页</span>
+          <button type="button" id="sourceNextPage">下一页</button>
+          <button type="button" id="sourceLastPage">末页</button>
+        </nav>
       </div>
     </article>
   </section>
@@ -262,10 +299,16 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
     </div>
   </section>
   <section class="page" id="analysis" hidden>
-    <header class="intro"><h1>竞品拆书</h1><p class="muted">导入整本 TXT，逐章拆解节奏、卖点和章末钩子。</p></header>
+    <header class="intro"><h1>竞品拆书</h1><p class="muted">从在线网址或本地文件导入整本小说，逐章拆解节奏、卖点和章末钩子。</p></header>
     <div class="analysis-grid">
       <aside class="panel analysis-catalog">
-        <label><span>导入小说 TXT</span><input id="analysisFile" type="file" accept=".txt,text/plain"></label>
+        <form id="analysisUrlForm" class="url-import-form">
+          <label><span>在线小说网址</span><input id="analysisUrl" type="url" placeholder="粘贴公开小说章节或整本阅读页地址" required></label>
+          <button type="submit" id="importAnalysisUrl">读取网址</button>
+        </form>
+        <label style="margin-top:14px"><span>或导入本地小说文件</span><input id="analysisFile" type="file" accept=".txt,.md,.markdown,.html,.htm,.xhtml,.epub,.docx,.rtf,text/plain,text/markdown,text/html,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf"></label>
+        <p class="muted small import-supported">支持 TXT、Markdown、HTML、EPUB、DOCX、RTF。在线导入结果取决于目标页面是否公开可读。</p>
+        <p class="import-status muted small" id="analysisImportStatus" role="status"></p>
         <h3>拆书书籍</h3>
         <div class="analysis-book-tools" id="analysisBookTools" hidden>
           <label><span class="small muted">搜索书籍</span><input id="analysisBookSearch" type="text" placeholder="输入书名"></label>
@@ -344,6 +387,7 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
           <button type="button" data-ranking-source="fanqie">番茄</button>
           <button type="button" data-ranking-source="qidian">起点</button>
           <button type="button" data-ranking-source="zhulang">逐浪</button>
+          <button type="button" data-ranking-source="17k">17K</button>
           <button type="button" data-ranking-source="feilu">飞卢</button>
           <button type="button" data-ranking-source="shuqi">书旗</button>
         </nav>
@@ -352,13 +396,47 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
           <button type="button" data-ranking-board="qimao-girl-hot" data-source="qimao">女频大热榜</button>
           <button type="button" data-ranking-board="qimao-fantasy" data-source="qimao">玄幻</button>
           <button type="button" data-ranking-board="qimao-wuxia" data-source="qimao">武侠</button>
-          <button type="button" data-ranking-board="fanqie-male" data-source="fanqie">男频热榜</button>
+          <button type="button" data-ranking-board="fanqie-male" data-source="fanqie">西方奇幻</button>
+          <button type="button" data-ranking-board="fanqie-male-east-xianxia" data-source="fanqie">东方仙侠</button>
+          <button type="button" data-ranking-board="fanqie-male-scifi-apocalypse" data-source="fanqie">科幻末世</button>
+          <button type="button" data-ranking-board="fanqie-male-urban-daily" data-source="fanqie">都市日常</button>
+          <button type="button" data-ranking-board="fanqie-male-urban-cultivation" data-source="fanqie">都市修真</button>
+          <button type="button" data-ranking-board="fanqie-male-urban-high-martial" data-source="fanqie">都市高武</button>
+          <button type="button" data-ranking-board="fanqie-male-history-ancient" data-source="fanqie">历史古代</button>
+          <button type="button" data-ranking-board="fanqie-male-war-god-son-in-law" data-source="fanqie">战神赘婿</button>
+          <button type="button" data-ranking-board="fanqie-male-urban-farming" data-source="fanqie">都市种田</button>
+          <button type="button" data-ranking-board="fanqie-male-traditional-fantasy" data-source="fanqie">传统玄幻</button>
+          <button type="button" data-ranking-board="fanqie-male-history-brainhole" data-source="fanqie">历史脑洞</button>
+          <button type="button" data-ranking-board="fanqie-male-mystery-brainhole" data-source="fanqie">悬疑脑洞</button>
+          <button type="button" data-ranking-board="fanqie-male-urban-brainhole" data-source="fanqie">都市脑洞</button>
+          <button type="button" data-ranking-board="fanqie-male-fantasy-brainhole" data-source="fanqie">玄幻脑洞</button>
+          <button type="button" data-ranking-board="fanqie-male-suspense-supernatural" data-source="fanqie">悬疑灵异</button>
+          <button type="button" data-ranking-board="fanqie-male-war-spy" data-source="fanqie">抗战谍战</button>
+          <button type="button" data-ranking-board="fanqie-male-games-sports" data-source="fanqie">游戏体育</button>
+          <button type="button" data-ranking-board="fanqie-male-anime-derivative" data-source="fanqie">动漫衍生</button>
+          <button type="button" data-ranking-board="fanqie-male-derivative" data-source="fanqie">男频衍生</button>
           <button type="button" data-ranking-board="fanqie-female" data-source="fanqie">女频热榜</button>
-          <button type="button" data-ranking-board="qidian-yuepiao" data-source="qidian">男频月票榜</button>
-          <button type="button" data-ranking-board="qidian-hotsales" data-source="qidian">男频热销榜</button>
-          <button type="button" data-ranking-board="zhulang-weekly" data-source="zhulang">周点击榜</button>
-          <button type="button" data-ranking-board="zhulang-monthly" data-source="zhulang">月点击榜</button>
-          <button type="button" data-ranking-board="zhulang-total" data-source="zhulang">总点击榜</button>
+          <button type="button" data-ranking-board="qidian-yuepiao" data-source="qidian">月榜</button>
+          <button type="button" data-ranking-board="qidian-hotsales" data-source="qidian">畅销榜</button>
+          <button type="button" data-ranking-board="qidian-newfans" data-source="qidian">书友榜</button>
+          <button type="button" data-ranking-board="qidian-collect" data-source="qidian">收藏榜</button>
+          <button type="button" data-ranking-board="qidian-female" data-source="qidian">女生榜</button>
+          <button type="button" data-ranking-board="qidian-female-yuepiao" data-source="qidian">女生月票榜</button>
+          <button type="button" data-ranking-board="qidian-female-hot" data-source="qidian">女生热门榜</button>
+          <button type="button" data-ranking-board="zhulang-male" data-source="zhulang">男频榜单</button>
+          <button type="button" data-ranking-board="zhulang-female" data-source="zhulang">女频榜单</button>
+          <button type="button" data-ranking-board="zhulang-hot" data-source="zhulang">热销榜</button>
+          <button type="button" data-ranking-board="zhulang-collection" data-source="zhulang">收藏榜</button>
+          <button type="button" data-ranking-board="zhulang-reward" data-source="zhulang">打赏榜</button>
+          <button type="button" data-ranking-board="zhulang-flower" data-source="zhulang">鲜花榜</button>
+          <button type="button" data-ranking-board="17k-subscribe-male" data-source="17k">畅销榜男生</button>
+          <button type="button" data-ranking-board="17k-subscribe-female" data-source="17k">畅销榜女生</button>
+          <button type="button" data-ranking-board="17k-recommend-male" data-source="17k">推荐票榜男生</button>
+          <button type="button" data-ranking-board="17k-recommend-female" data-source="17k">推荐票榜女生</button>
+          <button type="button" data-ranking-board="17k-popularity-male" data-source="17k">人气榜男生</button>
+          <button type="button" data-ranking-board="17k-popularity-female" data-source="17k">人气榜女生</button>
+          <button type="button" data-ranking-board="17k-bookshelf-male" data-source="17k">收藏榜男生</button>
+          <button type="button" data-ranking-board="17k-bookshelf-female" data-source="17k">收藏榜女生</button>
           <button type="button" data-ranking-board="feilu-popular" data-source="feilu">热门榜</button>
           <button type="button" data-ranking-board="feilu-biaoxin" data-source="feilu">标新榜</button>
           <button type="button" data-ranking-board="feilu-total" data-source="feilu">总榜</button>
@@ -463,13 +541,22 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
           <option value="kimi">Kimi（Moonshot API）</option>
           <option value="ollama">Ollama（本机）</option>
           <option value="openai">OpenAI API</option>
+          <option value="gemini">Google Gemini API</option>
         </select></label>
         <p id="modelProviderHint" class="muted small" style="margin-bottom:12px"></p>
         <p id="agentPlanConsole" class="small" style="margin-bottom:12px" hidden>
           <a href="https://console.volcengine.com/ark/region:cn-beijing/subscription/agent-plan" target="_blank" rel="noopener noreferrer">打开 Agent Plan 控制台获取专属 API Key</a>
         </p>
+        <p id="geminiConsole" class="small" style="margin-bottom:12px" hidden>
+          网页 NEON 额度与 Gemini API 额度相互独立。
+          <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">打开 Gemini 网页</a>
+          ·
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">前往 AI Studio 创建 API Key</a>
+        </p>
         <label><span>API Base URL</span><input id="modelBase" type="url" required placeholder="https://你的服务商地址/v1"></label>
         <label><span>模型 ID</span><input id="modelId" type="text" required placeholder="填写服务商提供的模型 ID"></label>
+        <label><span>封面图片模型 ID（可选）</span><input id="coverModel" type="text" placeholder="填写支持图片生成的模型 ID"></label>
+        <p id="coverModelHint" class="muted small" style="margin-bottom:12px">配置后可在书架为作品生成封面。</p>
         <label id="modelKeyField"><span>API Key</span><input id="modelKey" type="password" autocomplete="off"></label>
         <button type="submit" class="primary" id="saveModel" disabled>保存模型配置</button>
         <button type="button" id="testModel" disabled>测试已保存的配置</button>
@@ -492,6 +579,34 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
     <div class="rename-suggestions" id="renameSuggestions" hidden></div>
     <div class="row"><button type="button" id="cancelRenameWork">取消</button><button type="submit" class="primary" id="saveRenameWork">保存名称</button></div>
   </form>
+</dialog>
+<dialog id="coverDialog" aria-labelledby="coverDialogTitle">
+  <h2 id="coverDialogTitle">AI 制作封面</h2>
+  <p class="muted small">系统会依据作品名、已保存的故事梗概和全书大纲生成画面，并把准确书名排版到封面底部。</p>
+  <div class="cover-dialog-grid">
+    <div class="cover-preview-frame">
+      <img id="coverPreviewImage" alt="封面预览" hidden>
+      <div class="cover-preview-empty" id="coverPreviewEmpty">尚未生成封面</div>
+    </div>
+    <div>
+      <p><strong id="coverWorkTitle"></strong></p>
+      <details>
+        <summary>查看本次生成依据</summary>
+        <div class="cover-basis" id="coverBasis"></div>
+      </details>
+      <label style="margin-top:14px"><span>补充视觉方向（可选）</span><textarea id="coverPromptExtra" placeholder="例如：港雾、旧钟楼、冷峻悬疑感，人物背影，不要出现现成作品角色"></textarea></label>
+      <div class="cover-actions">
+        <button type="button" class="primary" id="generateCover">生成封面</button>
+        <button type="button" id="openCoverSettings">检查图片模型设置</button>
+      </div>
+      <p class="small" id="coverStatus" role="status"></p>
+      <div class="cover-actions">
+        <button type="button" id="saveCover" disabled>保存为封面</button>
+        <button type="button" class="danger" id="removeCover" hidden>移除当前封面</button>
+        <button type="button" id="closeCoverDialog">关闭</button>
+      </div>
+    </div>
+  </div>
 </dialog>
 <dialog id="categoryCreator" aria-labelledby="categoryCreatorTitle">
   <form id="categoryForm">
@@ -533,6 +648,16 @@ dialog{width:min(610px,92vw);border:1px solid var(--line);border-radius:12px;pad
     </fieldset>
     <button type="button" id="cancelAiRequest" hidden>取消生成</button>
   </form>
+  <section class="gemini-bridge" aria-labelledby="geminiBridgeTitle">
+    <h3 id="geminiBridgeTitle">Gemini 网页协作</h3>
+    <p class="muted small">复制本次写作上下文到 Gemini 网页，使用网页版 NEON 额度。生成后从剪贴板导入候选稿，继续校对和采纳。</p>
+    <div class="row">
+      <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">打开 Gemini 网页</a>
+      <button type="button" id="copyToGemini">复制到 Gemini</button>
+      <button type="button" id="importFromGemini">从剪贴板导入</button>
+    </div>
+    <p id="geminiBridgeStatus" class="small" role="status"></p>
+  </section>
   <div id="aiResult" hidden>
     <div class="ai-compare">
       <label id="compareOriginal" hidden><span>原文</span><textarea id="aiBefore" readonly></textarea></label>
@@ -687,9 +812,12 @@ function initializeAppearance() {
   };
 }
 initializeAppearance();
+function defaultVolumesFor(id) {
+  return [{id:'volume-1',title:id === 'sample' ? '第一卷 · 回港' : '第一卷'}];
+}
 const defaults = [
-  {title:'第一章 归港',text:'林照回到旧港时，潮水正漫过石阶。\n\n守塔人把一封信推到她面前。信封没有署名，封口却压着她父亲的铜印。',outline:'林照回到旧港，收到一封带有父亲铜印的信。'},
-  {title:'第二章 停摆的钟',text:'钟楼楼梯的木板受了潮。林照走到最上一级，听见背后有人叫她的名字。',outline:'林照登上钟楼，发现停摆的座钟留下了线索。'}
+  {title:'第一章 归港',text:'林照回到旧港时，潮水正漫过石阶。\n\n守塔人把一封信推到她面前。信封没有署名，封口却压着她父亲的铜印。',outline:'林照回到旧港，收到一封带有父亲铜印的信。',volumeId:'volume-1'},
+  {title:'第二章 停摆的钟',text:'钟楼楼梯的木板受了潮。林照走到最上一级，听见背后有人叫她的名字。',outline:'林照登上钟楼，发现停摆的座钟留下了线索。',volumeId:'volume-1'}
 ];
 let page = 'home', index = 0, step = 0, onLeave, timer;
 let workspace;
@@ -708,16 +836,80 @@ const archivedWorks = workspace.archivedWorks ?? [];
 const archivedSources = workspace.archivedSources ?? [];
 const archivedAnalyses = workspace.archivedAnalyses ?? [];
 const writingStats = workspace.writingStats ?? [];
-let work = works[0] || null, chapters = [], plans = [], saving = false;
+const lazyWorkspaceKeys = new Set(['sources','analyses','archivedSources','archivedAnalyses']);
+const lazyWorkspaceRequests = new Map();
+async function loadWorkspaceDataset(key) {
+  if (!lazyWorkspaceKeys.has(key)) throw new Error('不支持的工作区数据类型');
+  if (workspace[key] !== undefined) return workspace[key];
+  if (lazyWorkspaceRequests.has(key)) return lazyWorkspaceRequests.get(key);
+  const request = loadJsonOffMainThread('/api/workspace-data/' + encodeURIComponent(key))
+    .then(value => {
+      workspace[key] = value;
+      return value;
+    })
+    .finally(() => lazyWorkspaceRequests.delete(key));
+  lazyWorkspaceRequests.set(key,request);
+  return request;
+}
+let jsonWorker, jsonRequestId = 0;
+const jsonWorkerRequests = new Map();
+function loadJsonOffMainThread(url, options = {}) {
+  if (!jsonWorker) {
+    const script = `
+      self.onmessage = async event => {
+        const { id, url, method, body } = event.data;
+        try {
+          const request = { method:method || 'GET', cache:'no-store' };
+          if (body !== undefined) {
+            request.headers = { 'Content-Type':'application/json' };
+            request.body = JSON.stringify(body);
+          }
+          const response = await fetch(url,request);
+          const value = await response.json();
+          if (!response.ok) throw new Error(value.error || '数据读取失败');
+          self.postMessage({ id, value });
+        } catch (error) {
+          self.postMessage({ id, error:String(error?.message || error) });
+        }
+      };
+    `;
+    const workerUrl = URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+    jsonWorker = new Worker(workerUrl);
+    URL.revokeObjectURL(workerUrl);
+    jsonWorker.onmessage = event => {
+      const { id, value, error } = event.data;
+      const pending = jsonWorkerRequests.get(id);
+      if (!pending) return;
+      jsonWorkerRequests.delete(id);
+      if (error) pending.reject(new Error(error));
+      else pending.resolve(value);
+    };
+  }
+  const id = ++jsonRequestId;
+  return new Promise((resolve,reject) => {
+    jsonWorkerRequests.set(id,{resolve,reject});
+    jsonWorker.postMessage({
+      id,
+      url:new URL(url,location.href).href,
+      method:options.method,
+      body:options.body
+    });
+  });
+}
+let work = works[0] || null, chapters = [], volumes = [], chapterVolumeFilter = '', plans = [], saving = false;
 function defaultChaptersFor(id) {
-  return id === 'sample' ? structuredClone(defaults) : [{title:'第一章',text:'',outline:''}];
+  return id === 'sample' ? structuredClone(defaults)
+    : [{title:'第一章',text:'',outline:'',volumeId:'volume-1'}];
 }
 function switchWork(next, { preserveStep = false } = {}) {
   if (!next) {
     work = null;
     chapters = [];
+    volumes = [];
+    chapterVolumeFilter = '';
     plans = [];
     step = 0;
+    renderVolumeFilter();
     el('chapterList').replaceChildren();
     el('chapterTitle').value = '';
     el('bodyText').value = '';
@@ -731,7 +923,17 @@ function switchWork(next, { preserveStep = false } = {}) {
     return;
   }
   work = next;
-  chapters = workspace['chapters:' + work.id] ?? defaultChaptersFor(work.id);
+  const savedVolumes = workspace['volumes:' + work.id];
+  volumes = Array.isArray(savedVolumes) && savedVolumes.length
+    ? structuredClone(savedVolumes)
+    : defaultVolumesFor(work.id);
+  const fallbackVolumeId = volumes[0].id;
+  chapters = structuredClone(workspace['chapters:' + work.id] ?? defaultChaptersFor(work.id))
+    .map(chapter => ({
+      ...chapter,
+      volumeId: volumes.some(volume => volume.id === chapter.volumeId) ? chapter.volumeId : fallbackVolumeId
+    }));
+  chapterVolumeFilter = '';
   plans = workspace['plans:' + work.id] ?? (work.id === 'sample' ? ['林照收到失踪父亲留下的信，回到旧港追查钟楼停摆的原因。'] : []);
   if (!preserveStep) step = 0;
   loadChapter(0); renderStep(); renderPlanWorkOptions(); renderWritingWorkOptions();
@@ -804,13 +1006,17 @@ el('writingWorkSelect').onchange = () => {
 };
 el('writingWorkSearch').oninput = renderWritingWorkOptions;
 async function persist(key, value) {
-  const payload = JSON.stringify(value);
   try {
-    const response = await fetch('/api/value/' + encodeURIComponent(key), {
-      method:'PUT', headers:{'Content-Type':'application/json'}, body:payload
-    });
-    if (!response.ok) throw new Error('save');
-    workspace[key] = JSON.parse(payload);
+    const url = '/api/value/' + encodeURIComponent(key);
+    if (lazyWorkspaceKeys.has(key)) {
+      await loadJsonOffMainThread(url,{method:'PUT',body:value});
+    } else {
+      const response = await fetch(url, {
+        method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(value)
+      });
+      if (!response.ok) throw new Error('save');
+    }
+    workspace[key] = value;
     return true;
   } catch { notify('保存失败，请稍后重试。'); return false; }
 }
@@ -939,7 +1145,9 @@ function show(next) {
   if (page === 'plan') renderPlanWorkOptions();
   if (page === 'write') renderWritingWorkOptions();
   if (page === 'stats') renderWritingStats();
-  if (page === 'archive') renderArchive();
+  if (page === 'sources') ensureSourcesLoaded().catch(() => {});
+  if (page === 'analysis') ensureAnalysesLoaded().catch(() => {});
+  if (page === 'archive') ensureArchiveDatasets().catch(() => {});
   if (page === 'settings') loadModelSettings();
   if (page === 'rankings') loadRanking();
 }
@@ -1049,6 +1257,55 @@ function applyChapter() {
   el('wordCount').textContent = '本章 ' + bodyInput.value.replace(/\s/g,'').length + ' 字';
   el('saveState').textContent = dirty() ? '未保存' : '已保存';
 }
+function volumeFor(id) {
+  return volumes.find(volume => volume.id === id);
+}
+function chapterIndexesForCurrentFilter() {
+  return chapters
+    .map((chapter,i) => ({chapter,i}))
+    .filter(({chapter}) => !chapterVolumeFilter || chapter.volumeId === chapterVolumeFilter)
+    .map(({i}) => i);
+}
+function renderVolumeFilter() {
+  const select = el('writingVolumeFilter');
+  if (!volumes.length) {
+    select.replaceChildren(new Option('暂无卷',''));
+    select.disabled = true;
+    return;
+  }
+  select.disabled = false;
+  const allOption = new Option('全部卷（' + chapters.length + ' 章）','');
+  const volumeOptions = volumes.map(volume => {
+    const count = chapters.filter(chapter => chapter.volumeId === volume.id).length;
+    return new Option(volume.title + '（' + count + ' 章）',volume.id);
+  });
+  select.replaceChildren(allOption,...volumeOptions);
+  select.value = volumes.some(volume => volume.id === chapterVolumeFilter) ? chapterVolumeFilter : '';
+}
+function renderChapterList() {
+  renderVolumeFilter();
+  const indexes = chapterIndexesForCurrentFilter();
+  if (!indexes.length) {
+    const empty = document.createElement('p');
+    empty.className = 'volume-empty';
+    empty.textContent = chapterVolumeFilter ? '本卷还没有章节，点击下方「新建章」开始写作。' : '还没有章节。';
+    el('chapterList').replaceChildren(empty);
+    return;
+  }
+  el('chapterList').replaceChildren(...indexes.map(n => {
+    const chapter = chapters[n];
+    const volume = volumeFor(chapter.volumeId);
+    const button = document.createElement('button');
+    const label = document.createElement('span');
+    button.append(document.createTextNode(chapter.title));
+    label.className = 'chapter-volume-label';
+    label.textContent = volume?.title || '未分卷';
+    button.append(label);
+    button.classList.toggle('selected',n === index);
+    button.onclick = () => { if (n !== index) guard(() => loadChapter(n)); };
+    return button;
+  }));
+}
 function loadChapter(i) {
   lastAiEdit = undefined;
   pendingAiChars = 0;
@@ -1058,12 +1315,7 @@ function loadChapter(i) {
   el('chapterStyle').value = chapters[i].stylePreset || '';
   renderChapterStyleHint();
   renderWritingNotes();
-  el('chapterList').replaceChildren(...chapters.map((chapter, n) => {
-    const button = document.createElement('button');
-    button.textContent = chapter.title; button.classList.toggle('selected',n === i);
-    button.onclick = () => { if (n !== index) guard(() => loadChapter(n)); };
-    return button;
-  }));
+  renderChapterList();
   applyChapter();
 }
 async function saveChapter() {
@@ -1072,7 +1324,7 @@ async function saveChapter() {
   const previousText = chapters[index]?.text || '';
   const aiChars = pendingAiChars;
   const next = chapters.map((chapter, i) => i === index
-    ? {title:titleInput.value.trim(),text:bodyInput.value,outline:outlineInput.value,stylePreset:el('chapterStyle').value}
+    ? {...chapter,title:titleInput.value.trim(),text:bodyInput.value,outline:outlineInput.value,stylePreset:el('chapterStyle').value}
     : chapter);
   saving = true;
   [titleInput, bodyInput, outlineInput].forEach(input => input.readOnly = true);
@@ -1091,8 +1343,32 @@ async function saveChapter() {
 titleInput.oninput = bodyInput.oninput = outlineInput.oninput = applyChapter;
 el('chapterStyle').onchange = () => { renderChapterStyleHint(); applyChapter(); };
 el('saveChapter').onclick = saveChapter;
+el('writingVolumeFilter').onchange = () => guard(() => {
+  chapterVolumeFilter = el('writingVolumeFilter').value;
+  const indexes = chapterIndexesForCurrentFilter();
+  if (!chapterVolumeFilter || indexes.includes(index) || !indexes.length) {
+    renderChapterList();
+    if (!indexes.length) notify('本卷还没有章节，点击「新建章」开始写作。');
+    return;
+  }
+  loadChapter(indexes[0]);
+});
+el('addVolume').onclick = () => guard(async () => {
+  const title = window.prompt('新卷名称，例如：第二卷 · 风起')?.trim();
+  if (!title) return;
+  const nextVolumes = [...volumes,{id:crypto.randomUUID(),title}];
+  if (!await persist('volumes:' + work.id,nextVolumes)) return;
+  volumes = nextVolumes;
+  chapterVolumeFilter = volumes.at(-1).id;
+  renderChapterList();
+  notify('已新建「' + title + '」，可继续新建章节。');
+});
 el('addChapter').onclick = () => guard(() => {
-  chapters.push({title:'第 ' + (chapters.length + 1) + ' 章',text:'',outline:'',stylePreset:''});
+  const targetVolume = volumeFor(chapterVolumeFilter) ?? volumeFor(chapters[index]?.volumeId) ?? volumes[0];
+  if (!targetVolume) return notify('请先新建一卷。');
+  const chapterNumber = chapters.filter(chapter => chapter.volumeId === targetVolume.id).length + 1;
+  chapters.push({title:'第 ' + chapterNumber + ' 章',text:'',outline:'',stylePreset:'',volumeId:targetVolume.id});
+  if (chapterVolumeFilter) chapterVolumeFilter = targetVolume.id;
   loadChapter(chapters.length - 1); titleInput.focus();
 });
 el('stay').onclick = () => {
@@ -1144,7 +1420,8 @@ let modelPresets = {}, customModelBase = '', ollamaModelBase = '', bailianModelB
 let modelBusy = false, modelReady = false, savedModel;
 function modelChanged() {
   return modelProvider.value !== savedModel?.provider || modelBase.value.trim() !== savedModel?.base ||
-    el('modelId').value.trim() !== savedModel?.model || Boolean(modelKey.value.trim());
+    el('modelId').value.trim() !== savedModel?.model ||
+    el('coverModel').value.trim() !== savedModel?.coverModel || Boolean(modelKey.value.trim());
 }
 function updateModelButtons() {
   saveModel.disabled = modelBusy || !modelReady;
@@ -1163,8 +1440,31 @@ function applyModelProvider() {
   modelBase.value = ({ollama:ollamaModelBase,bailian:bailianModelBase,custom:customModelBase})[provider] || modelPresets[provider] || '';
   el('modelKeyField').hidden = provider === 'ollama';
   el('agentPlanConsole').hidden = provider !== 'ark-agent';
+  el('geminiConsole').hidden = provider !== 'gemini';
   el('modelId').placeholder = provider === 'ollama' ? '输入 ollama list 显示的完整名称，例如 qwen3:8b'
-    : provider === 'deepseek' ? '例如 deepseek-flash' : '填写服务商提供的模型 ID';
+    : provider === 'deepseek' ? '例如 deepseek-flash'
+    : provider === 'gemini' ? '填写 AI Studio 中可用的 Gemini 模型 ID'
+    : '填写服务商提供的模型 ID';
+  const coverModel = el('coverModel');
+  const coverHints = {
+    'ark-platform':'方舟图片模型示例：doubao-seedream-5-5-261028。请以控制台当前可调用型号为准，并使用同一个方舟平台 API Key。',
+    openai:'OpenAI 图片模型示例：gpt-image-1。使用同一个 OpenAI API Key。',
+    gemini:'Gemini 图片模型示例：gemini-2.5-flash-image。使用同一个 AI Studio API Key。',
+    custom:'填写兼容 /images/generations 接口的图片模型 ID。',
+    'ark-agent':'Agent Plan 的文本 Key 不能直接制作封面。需要时请切换火山方舟平台 API。',
+    bailian:'当前接入暂不直接生成图片。请使用方舟、Gemini、OpenAI 或兼容图片接口。',
+    deepseek:'当前文本接入暂不支持图片生成。',
+    glm:'当前文本接入暂不支持图片生成。',
+    kimi:'当前文本接入暂不支持图片生成。',
+    ollama:'本机文本模型不能直接生成图片。'
+  };
+  coverModel.disabled = !['ark-platform','openai','gemini','custom'].includes(provider);
+  coverModel.placeholder = provider === 'ark-platform' ? '例如 doubao-seedream-5-5-261028'
+    : provider === 'openai' ? '例如 gpt-image-1'
+    : provider === 'gemini' ? '例如 gemini-2.5-flash-image'
+    : provider === 'custom' ? '例如服务商的图片模型 ID'
+    : '当前接入方式未启用图片生成';
+  el('coverModelHint').textContent = coverHints[provider] || '配置后可在书架为作品生成封面。';
   el('modelProviderHint').textContent = {
     'ark-agent':'使用 Agent Plan 控制台的专属 API Key，模型 ID 从套餐可用模型中复制。',
     'ark-platform':'使用方舟控制台「API Key 管理」的 Key，调用按平台规则计费。',
@@ -1174,11 +1474,13 @@ function applyModelProvider() {
     kimi:'使用 Moonshot 开放平台 API Key 和可调用的 Kimi 模型 ID。',
     ollama:'先启动本机 Ollama。填写本地模型的完整名称，含标签。无需 API Key。',
     openai:'使用 OpenAI API 平台的 Key，选择支持 Chat Completions 的模型。',
+    gemini:'使用 Google AI Studio 创建的 Gemini API Key。API 额度与 Gemini 网页版 NEON 额度相互独立。',
     custom:'填写服务商的 Chat Completions 兼容地址。Coding Plan 套餐面向支持的编程工具。'
   }[provider];
 }
 modelProvider.onchange = () => {
   applyModelProvider();
+  el('coverModel').value = '';
   el('modelKey').value = '';
   el('modelKey').placeholder = '填写当前接入方式对应的 API Key';
   showModelChanges();
@@ -1207,12 +1509,13 @@ async function loadModelSettings() {
     bailianModelBase = settings.provider === 'bailian' ? settings.base : '';
     applyModelProvider();
     el('modelId').value = settings.model;
+    el('coverModel').value = settings.coverModel || '';
     el('modelKey').placeholder = settings.saved ? '留空保留现有 Key' : '输入服务商提供的 API Key';
-    modelStatus.textContent = settings.saved ? (settings.provider === 'ollama' ? '已保存本机 Ollama 配置。' : 'API Key 已由 Windows 加密保存。')
+    modelStatus.textContent = settings.saved ? (settings.provider === 'ollama' ? '已保存本机 Ollama 配置。' : 'API Key 已加密保存在本机。')
       : settings.configured ? '当前使用启动环境中的 API Key。'
       : '配置后即可使用整章生成与划词重写。';
     configuredModel = settings.configured;
-    savedModel = {provider:settings.provider,base:modelBase.value.trim(),model:settings.model};
+    savedModel = {provider:settings.provider,base:modelBase.value.trim(),model:settings.model,coverModel:settings.coverModel || ''};
     modelReady = true;
   } catch { modelStatus.textContent = '无法读取配置，请刷新后重试。'; }
   finally { modelBusy = false; updateModelButtons(); }
@@ -1220,7 +1523,12 @@ async function loadModelSettings() {
 modelForm.onsubmit = async event => {
   event.preventDefault();
   if (modelBusy || !modelReady) return;
-  const draft = {provider:modelProvider.value,base:modelBase.value.trim(),model:el('modelId').value.trim()};
+  const draft = {
+    provider:modelProvider.value,
+    base:modelBase.value.trim(),
+    model:el('modelId').value.trim(),
+    coverModel:el('coverModel').value.trim()
+  };
   const key = modelKey.value.trim();
   if (!draft.base || !draft.model) {
     modelSaveFeedback.textContent = !draft.base ? '请填写 API Base URL。' : '请填写模型 ID。';
@@ -1372,14 +1680,78 @@ function openAi(mode) {
   el('aiCandidate').value = '';
   el('aiResult').hidden = true;
   el('requestAi').disabled = false;
+  el('geminiBridgeStatus').textContent = '';
   aiDialog.showModal();
 }
 el('generate').onclick = () => openAi('chapter');
 el('rewrite').onclick = () => openAi('rewrite');
+function geminiPrompt() {
+  const instruction = el('aiInstruction').value.trim();
+  const references = aiDraft.materials.filter(item => aiDraft.selectedMaterials.has(item.id))
+    .map(formatAiMaterial).join('\n\n');
+  const sections = [
+    '你是我的中文小说协作助手。请直接给出可采纳的小说正文，不要解释创作过程。',
+    '任务：' + (aiDraft.mode === 'rewrite' ? '重写选中的小说片段' : '续写或生成当前章节'),
+    '章节标题：' + (titleInput.value.trim() || '未命名章节'),
+    '写作要求：\n' + (instruction || '请依据章纲、风格和上下文完成写作。'),
+    '本章章纲：\n' + (aiDraft.outline.trim() || '未填写')
+  ];
+  if (aiDraft.mode === 'rewrite') {
+    sections.push('需要重写的原文：\n' + aiDraft.selection);
+  } else if (bodyInput.value.trim()) {
+    sections.push('当前已有正文：\n' + bodyInput.value);
+  }
+  if (aiDraft.style.trim()) sections.push('小说风格要求：\n' + aiDraft.style);
+  if (el('aiUseNotes').checked && aiDraft.notes.trim()) sections.push('人物、时间线与故事线：\n' + aiDraft.notes);
+  if (references) sections.push('参考素材：\n' + references);
+  return sections.join('\n\n');
+}
+async function writeClipboardText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const fallback = document.createElement('textarea');
+  fallback.value = text;
+  fallback.style.position = 'fixed';
+  fallback.style.opacity = '0';
+  document.body.append(fallback);
+  fallback.select();
+  const copied = document.execCommand('copy');
+  fallback.remove();
+  if (!copied) throw new Error('浏览器未允许写入剪贴板');
+}
+el('copyToGemini').onclick = async () => {
+  if (activeRequest) return;
+  const status = el('geminiBridgeStatus');
+  try {
+    await writeClipboardText(geminiPrompt());
+    status.textContent = '已复制完整写作上下文。打开 Gemini 网页后粘贴即可，使用网页版 NEON 额度。';
+  } catch (error) {
+    status.textContent = '复制失败。' + error.message + ' 可手动复制写作要求后粘贴到 Gemini。';
+  }
+};
+el('importFromGemini').onclick = async () => {
+  if (activeRequest) return;
+  const status = el('geminiBridgeStatus');
+  try {
+    if (!navigator.clipboard?.readText) throw new Error('当前浏览器不支持读取剪贴板');
+    const text = (await navigator.clipboard.readText()).trim();
+    if (!text) throw new Error('剪贴板中没有文字');
+    el('aiCandidate').value = text;
+    el('aiResult').hidden = false;
+    el('aiMessage').textContent = '已从剪贴板导入 Gemini 结果。请校对候选稿，再采纳到编辑稿。';
+    status.textContent = '已导入 ' + text.length.toLocaleString('zh-CN') + ' 字。';
+    el('aiCandidate').focus();
+  } catch (error) {
+    status.textContent = '导入失败。' + error.message + ' 可在候选稿框中按 Ctrl+V 粘贴。';
+  }
+};
 function setAiRunning(running, mode) {
   clearInterval(aiElapsedTimer);
   el('aiRunning').hidden = el('cancelAiRequest').hidden = !running;
   el('aiFields').disabled = running;
+  el('copyToGemini').disabled = el('importFromGemini').disabled = running;
   el('requestAi').textContent = running ? '生成中…' : '生成候选';
   if (running) {
     const start = Date.now();
@@ -1469,6 +1841,41 @@ el('undoAi').onclick = () => {
 };
 let previews = [];
 const imported = workspace.sources ?? [], clips = workspace.clips ?? [];
+let sourcesLoaded = workspace.sources !== undefined;
+let sourcesFullLoaded = workspace.sources !== undefined;
+let archivedSourcesLoaded = workspace.archivedSources !== undefined;
+async function ensureSourcesLoaded() {
+  if (sourcesLoaded) return;
+  setSourceImportBusy(true);
+  el('sourceImportStatus').textContent = '正在读取参考小说目录…';
+  try {
+    const response = await fetch('/api/source-index');
+    const sources = await response.json();
+    if (!response.ok) throw new Error(sources.error || '参考小说目录读取失败');
+    imported.splice(0,imported.length,...sources);
+    sourcesLoaded = true;
+    el('sourceImportStatus').textContent = '';
+    if (page === 'sources') showReader();
+  } catch (error) {
+    el('sourceImportStatus').textContent = '参考小说加载失败。' + error.message;
+    notify('参考小说加载失败，请刷新后重试。');
+    throw error;
+  } finally {
+    setSourceImportBusy(false);
+  }
+}
+async function ensureFullSourcesLoaded() {
+  if (sourcesFullLoaded) return;
+  const sources = await loadWorkspaceDataset('sources');
+  imported.splice(0,imported.length,...sources);
+  sourcesLoaded = sourcesFullLoaded = true;
+}
+async function ensureArchivedSourcesLoaded() {
+  if (archivedSourcesLoaded) return;
+  const archived = await loadWorkspaceDataset('archivedSources');
+  archivedSources.splice(0,archivedSources.length,...archived);
+  archivedSourcesLoaded = true;
+}
 function preview(items) {
   previews = items;
   el('importList').replaceChildren(...items.map((item,i) => {
@@ -1478,14 +1885,61 @@ function preview(items) {
   }));
   el('importPreview').hidden = false;
 }
+async function requestBookImport({ file, url } = {}) {
+  const response = file
+    ? await fetch('/api/import-book',{
+        method:'POST',
+        headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},
+        body:file
+      })
+    : await fetch('/api/import-book',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({url})
+      });
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error('导入服务没有返回有效结果'); }
+  if (!response.ok) throw new Error(result.error || '小说导入失败');
+  if (!result.text?.trim()) throw new Error('没有从导入内容中识别到小说正文');
+  return result;
+}
+function setSourceImportBusy(busy) {
+  el('txtFile').disabled = el('sourceUrl').disabled = el('importSourceUrl').disabled = el('importSelected').disabled = busy;
+}
 el('txtFile').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;
+  setSourceImportBusy(true);
+  el('sourceImportStatus').textContent = '正在读取并识别文件…';
   try {
-    const text = decodeBook(await file.arrayBuffer());
-    if (!text.trim()) { notify('这个 TXT 没有正文。'); return; }
-    preview([{title:file.name,text,url:''}]);
-  } catch { notify('无法读取这个 TXT 文件。'); }
+    const book = await requestBookImport({ file });
+    preview([{title:book.title || file.name,text:book.text,url:book.sourceUrl || ''}]);
+    el('sourceImportStatus').textContent = '已读取 ' + book.format + ' · ' + countChapterChars(book.text).toLocaleString('zh-CN') + ' 字，请选择章节后导入。';
+  } catch (error) {
+    el('sourceImportStatus').textContent = error.message;
+    notify(error.message);
+  } finally {
+    setSourceImportBusy(false);
+    event.target.value = '';
+  }
+};
+el('urlForm').onsubmit = async event => {
+  event.preventDefault();
+  const url = el('sourceUrl').value.trim();
+  if (!url) return;
+  setSourceImportBusy(true);
+  el('sourceImportStatus').textContent = '正在读取在线小说页面…';
+  try {
+    const book = await requestBookImport({ url });
+    preview([{title:book.title || '在线小说',text:book.text,url:book.sourceUrl || url}]);
+    el('sourceImportStatus').textContent = '已读取在线内容 · ' + countChapterChars(book.text).toLocaleString('zh-CN') + ' 字，请选择章节后导入。';
+  } catch (error) {
+    el('sourceImportStatus').textContent = error.message;
+    notify(error.message);
+  } finally {
+    setSourceImportBusy(false);
+  }
 };
 function showReader(selected = Number(el('sourceSelect').value)) {
   el('sourceReader').hidden = imported.length === 0;
@@ -1498,7 +1952,12 @@ let selectedExcerpt = '';
 const sourceText = el('sourceText'), clipButton = el('clip');
 const sourceVolume = el('sourceVolume'), sourceChapter = el('sourceChapter'), sourceKeyword = el('sourceKeyword');
 const sourceNext = el('sourceNext'), sourceSearchStatus = el('sourceSearchStatus');
-let sourceBook, sourceIndex, sourceFind;
+const sourcePagination = el('sourcePagination'), sourcePageStatus = el('sourcePageStatus');
+const sourceFirstPage = el('sourceFirstPage'), sourcePreviousPage = el('sourcePreviousPage');
+const sourceNextPage = el('sourceNextPage'), sourceLastPage = el('sourceLastPage');
+const SOURCE_PAGE_CHARS = 12000;
+const sourceIndexCache = new WeakMap();
+let sourceBook, sourceIndex, sourceFind, sourcePageStart = 0, sourceIndexToken = 0, sourceTextToken = 0, sourceIndexWorker;
 function indexSourceText(text) {
   const ordinal = '[零〇一二两三四五六七八九十百千万0-9０-９]+';
   const spacing = '[ \\t　]*';
@@ -1538,6 +1997,57 @@ function indexSourceText(text) {
   }
   return {volumes,chapters};
 }
+function getSourceIndexWorker() {
+  if (sourceIndexWorker) return sourceIndexWorker;
+  const script = `
+    self.onmessage = event => {
+      const { token, text } = event.data;
+      try {
+        const indexSourceText = ${indexSourceText.toString()};
+        self.postMessage({ token, index:indexSourceText(text) });
+      } catch (error) {
+        self.postMessage({ token, error:String(error?.message || error) });
+      }
+    };
+  `;
+  const url = URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+  sourceIndexWorker = new Worker(url);
+  URL.revokeObjectURL(url);
+  sourceIndexWorker.onmessage = event => {
+    const { token, index, error } = event.data;
+    if (token !== sourceIndexToken || !sourceBook) return;
+    if (error) {
+      sourceSearchStatus.textContent = '卷章目录建立失败，仍可全文搜索和分页阅读。';
+      return;
+    }
+    sourceIndexCache.set(sourceBook,index);
+    sourceIndex = index;
+    sourceVolume.replaceChildren(new Option('全部卷',''),...index.volumes.map(entry => new Option(entry.title,entry.id)));
+    sourceVolume.disabled = !index.volumes.length;
+    fillSourceChapters();
+    sourceSearchStatus.textContent = '卷章目录已就绪。';
+  };
+  return sourceIndexWorker;
+}
+function buildSourceIndexInBackground(item) {
+  const cached = sourceIndexCache.get(item);
+  sourceIndexToken++;
+  if (cached) {
+    sourceIndex = cached;
+    sourceVolume.replaceChildren(new Option('全部卷',''),...cached.volumes.map(entry => new Option(entry.title,entry.id)));
+    sourceVolume.disabled = !cached.volumes.length;
+    fillSourceChapters();
+    return;
+  }
+  sourceIndex = { volumes:[], chapters:[] };
+  sourceVolume.replaceChildren(new Option('正在建立卷章目录…',''));
+  sourceVolume.disabled = true;
+  sourceChapter.replaceChildren(new Option('正在建立章节目录…',''));
+  sourceChapter.disabled = true;
+  sourceSearchStatus.textContent = '正文已可阅读，卷章目录正在后台建立。';
+  const token = sourceIndexToken;
+  getSourceIndexWorker().postMessage({ token, text:item.text });
+}
 function scopedSource() {
   const chapter = sourceIndex?.chapters.find(entry => entry.id === sourceChapter.value);
   const volume = sourceIndex?.volumes.find(entry => entry.id === sourceVolume.value);
@@ -1545,15 +2055,30 @@ function scopedSource() {
 }
 function renderSource(hit) {
   const scope = scopedSource(), text = sourceBook?.text ?? '';
+  const totalChars = Math.max(0,scope.end - scope.start);
+  const totalPages = Math.max(1,Math.ceil(totalChars / SOURCE_PAGE_CHARS));
+  if (hit) {
+    sourcePageStart = Math.floor(Math.max(0,hit.start - scope.start) / SOURCE_PAGE_CHARS) * SOURCE_PAGE_CHARS;
+  }
+  sourcePageStart = Math.min(Math.max(0,sourcePageStart),Math.max(0,(totalPages - 1) * SOURCE_PAGE_CHARS));
+  const start = scope.start + sourcePageStart;
+  const end = Math.min(scope.end,start + SOURCE_PAGE_CHARS);
   selectedExcerpt = '';
   const selection = window.getSelection();
   if (sourceText.contains(selection?.anchorNode)) selection.removeAllRanges();
   if (hit) {
     const mark = document.createElement('mark');
     mark.textContent = text.slice(hit.start,hit.end);
-    sourceText.replaceChildren(text.slice(scope.start,hit.start),mark,text.slice(hit.end,scope.end));
+    sourceText.replaceChildren(text.slice(start,hit.start),mark,text.slice(hit.end,end));
     mark.scrollIntoView({block:'center'});
-  } else sourceText.textContent = text.slice(scope.start,scope.end);
+  } else sourceText.textContent = text.slice(start,end);
+  const currentPage = Math.min(totalPages,Math.floor(sourcePageStart / SOURCE_PAGE_CHARS) + 1);
+  sourcePagination.hidden = totalChars <= SOURCE_PAGE_CHARS;
+  sourcePageStatus.textContent = totalChars
+    ? '第 ' + currentPage + ' / ' + totalPages + ' 页 · 共 ' + totalChars.toLocaleString('zh-CN') + ' 字'
+    : '暂无可显示正文';
+  sourceFirstPage.disabled = sourcePreviousPage.disabled = currentPage <= 1;
+  sourceNextPage.disabled = sourceLastPage.disabled = currentPage >= totalPages;
   refreshExcerpt();
 }
 function resetSourceFind() {
@@ -1577,23 +2102,18 @@ function browseSourceScope() {
 sourceVolume.onchange = () => { fillSourceChapters(); browseSourceScope(); };
 sourceChapter.onchange = browseSourceScope;
 sourceKeyword.oninput = () => { if (sourceFind) beginSourceScope(); };
-function findSourceMatch(text, pattern, from, end) {
-  pattern.lastIndex = from;
-  const hit = pattern.exec(text);
-  return hit && hit.index + hit[0].length <= end ? {start:hit.index,end:hit.index + hit[0].length} : null;
-}
 function advanceSourceFind() {
-  const hit = findSourceMatch(sourceFind.text,sourceFind.pattern,sourceFind.from,sourceFind.text.length);
-  if (!hit) {
+  const hitStart = sourceFind.lower.indexOf(sourceFind.needle,sourceFind.from);
+  if (hitStart < 0) {
     sourceNext.disabled = true;
     sourceSearchStatus.textContent = sourceFind.count ? '已到最后一处。点击「搜索」可从头查找。' : '未搜到相关内容，请换个关键词。';
     return;
   }
   sourceFind.count++;
-  sourceFind.from = hit.end;
+  sourceFind.from = hitStart + sourceFind.needle.length;
   sourceNext.disabled = false;
   sourceSearchStatus.textContent = '第 ' + sourceFind.count + ' 处匹配';
-  renderSource({start:sourceFind.offset + hit.start,end:sourceFind.offset + hit.end});
+  renderSource({start:sourceFind.offset + hitStart,end:sourceFind.offset + hitStart + sourceFind.needle.length});
 }
 el('sourceSearchForm').onsubmit = event => {
   event.preventDefault();
@@ -1601,13 +2121,30 @@ el('sourceSearchForm').onsubmit = event => {
   const keyword = sourceKeyword.value.trim();
   if (!keyword) { beginSourceScope(); sourceSearchStatus.textContent = '请输入关键词。'; return; }
   const scope = scopedSource();
-  const escaped = Array.from(keyword,char => '^$\\.*+?()[]{}|'.includes(char) ? '\\' + char : char).join('');
-  sourceFind = {pattern:new RegExp(escaped,'gi'),text:sourceBook.text.slice(scope.start,scope.end),offset:scope.start,from:0,count:0};
+  const scopedText = sourceBook.text.slice(scope.start,scope.end);
+  sourceFind = {
+    text:scopedText,
+    lower:scopedText.toLocaleLowerCase(),
+    needle:keyword.toLocaleLowerCase(),
+    offset:scope.start,
+    from:0,
+    count:0
+  };
   const previous = sourceText.querySelector('mark');
   if (previous) previous.replaceWith(previous.textContent);
   advanceSourceFind();
 };
 sourceNext.onclick = () => { if (sourceFind) advanceSourceFind(); };
+sourceFirstPage.onclick = () => { sourcePageStart = 0; renderSource(); sourceText.scrollIntoView({block:'start'}); };
+sourcePreviousPage.onclick = () => { sourcePageStart = Math.max(0,sourcePageStart - SOURCE_PAGE_CHARS); renderSource(); sourceText.scrollIntoView({block:'start'}); };
+sourceNextPage.onclick = () => { sourcePageStart += SOURCE_PAGE_CHARS; renderSource(); sourceText.scrollIntoView({block:'start'}); };
+sourceLastPage.onclick = () => {
+  const scope = scopedSource();
+  const totalChars = Math.max(0,scope.end - scope.start);
+  sourcePageStart = Math.max(0,(Math.ceil(totalChars / SOURCE_PAGE_CHARS) - 1) * SOURCE_PAGE_CHARS);
+  renderSource();
+  sourceText.scrollIntoView({block:'start'});
+};
 function refreshExcerpt() {
   const selection = window.getSelection();
   selectedExcerpt = selection && selection.rangeCount === 1 && !selection.isCollapsed &&
@@ -1620,21 +2157,46 @@ function refreshExcerpt() {
 }
 document.addEventListener('selectionchange',refreshExcerpt);
 clipButton.addEventListener('pointerdown',event => event.preventDefault());
-el('sourceSelect').onchange = () => {
-  const item = imported[Number(el('sourceSelect').value)];
+el('sourceSelect').onchange = async () => {
+  const sourceNumber = Number(el('sourceSelect').value);
+  const item = imported[sourceNumber];
+  const token = ++sourceTextToken;
   el('sourceTitle').textContent = item?.title || '';
   el('archiveSource').disabled = el('deleteSource').disabled = !item;
   sourceBook = item;
-  sourceIndex = indexSourceText(item?.text || '');
-  sourceVolume.replaceChildren(new Option('全部卷',''),...sourceIndex.volumes.map(entry => new Option(entry.title,entry.id)));
-  sourceVolume.disabled = !sourceIndex.volumes.length;
-  fillSourceChapters();
-  beginSourceScope();
+  sourcePageStart = 0;
+  if (item && typeof item.text !== 'string') {
+    sourceIndex = {volumes:[],chapters:[]};
+    sourceVolume.replaceChildren(new Option('正文加载后建立卷章目录',''));
+    sourceChapter.replaceChildren(new Option('正文加载后建立章节目录',''));
+    sourceVolume.disabled = sourceChapter.disabled = true;
+    sourcePagination.hidden = true;
+    sourceText.textContent = '正在加载小说正文…';
+    try {
+      const loaded = await loadJsonOffMainThread('/api/source-item/' + sourceNumber);
+      if (token !== sourceTextToken || sourceBook !== item) return;
+      Object.assign(item,loaded);
+      buildSourceIndexInBackground(item);
+      beginSourceScope();
+    } catch (error) {
+      if (token !== sourceTextToken) return;
+      sourceText.textContent = '正文加载失败。' + error.message;
+    }
+  } else if (item) buildSourceIndexInBackground(item);
+  else {
+    sourceIndex = {volumes:[],chapters:[]};
+    sourceVolume.replaceChildren(new Option('全部卷',''));
+    sourceVolume.disabled = sourceChapter.disabled = true;
+    sourceChapter.replaceChildren(new Option('全部章节',''));
+  }
+  if (!item || typeof item.text === 'string') beginSourceScope();
 };
 async function archiveCurrentSource() {
   const index = Number(el('sourceSelect').value);
+  await ensureFullSourcesLoaded();
   const item = imported[index];
   if (!item) return;
+  await ensureArchivedSourcesLoaded();
   const snapshot = { ...item, archivedAt:new Date().toISOString() };
   if (!await persist('archivedSources',[snapshot,...archivedSources])) return;
   const next = imported.filter((_,itemIndex) => itemIndex !== index);
@@ -1650,6 +2212,7 @@ async function archiveCurrentSource() {
 }
 async function deleteCurrentSource() {
   const index = Number(el('sourceSelect').value);
+  await ensureFullSourcesLoaded();
   const item = imported[index];
   if (!item || !confirm('永久删除参考小说《' + item.title + '》？本机导入内容将无法恢复。')) return;
   const next = imported.filter((_,itemIndex) => itemIndex !== index);
@@ -1666,6 +2229,7 @@ el('importSelected').onclick = async () => {
   if (button.disabled) return;
   const checked = [...el('importList').querySelectorAll(':checked')];
   if (!checked.length) { notify('请选择至少一个章节。'); return; }
+  await ensureFullSourcesLoaded();
   const next = [...imported];
   checked.forEach(check => {
     const item = previews[Number(check.value)];
@@ -1673,14 +2237,15 @@ el('importSelected').onclick = async () => {
   });
   const count = next.length - imported.length;
   if (!count) { notify('所选章节已导入'); return; }
-  button.disabled = el('txtFile').disabled = true;
+  setSourceImportBusy(true);
   try {
     if (!await persist('sources',next)) return;
     const firstNew = imported.length;
     imported.push(...next.slice(firstNew));
     showReader(firstNew); el('importPreview').hidden = true;
+    el('sourceImportStatus').textContent = '';
     notify('已导入 ' + count + ' 项');
-  } finally { button.disabled = el('txtFile').disabled = false; }
+  } finally { setSourceImportBusy(false); }
 };
 const materialTypes = {
   weapon:{name:'武器库',fields:[['subtype','兵器类型'],['composition','材质'],['shape','形状'],['power','威力']]},
@@ -2001,10 +2566,15 @@ el('clipForm').onsubmit = async event => {
   }
 };
 const booksPerPage = 4;
+const coverDialog = el('coverDialog');
 let booksPage = 0;
 let renameTarget = null;
 let renameSynopsisText = '';
 let renameRequest = null;
+let coverTarget = null;
+let coverDraftImage = '';
+let coverRequest = null;
+let coverSaving = false;
 function renameSynopsisFor(item) {
   const savedPlans = workspace['plans:' + item.id];
   const synopsis = savedPlans?.[0] ??
@@ -2156,11 +2726,20 @@ function renderBooks() {
     const card = document.createElement('div'), cover = document.createElement('div');
     const details = document.createElement('div'), title = document.createElement('h3');
     const actions = document.createElement('div'), open = document.createElement('button');
-    const rename = document.createElement('button'), archive = document.createElement('button');
+    const coverButton = document.createElement('button'), rename = document.createElement('button');
+    const archive = document.createElement('button');
     const remove = document.createElement('button');
     card.className = 'book'; cover.className = 'cover';
-    cover.textContent = item.title; title.textContent = item.title; open.textContent = '打开作品';
+    if (item.cover) {
+      const image = document.createElement('img');
+      image.src = item.cover;
+      image.alt = item.title + ' 封面';
+      cover.append(image);
+    } else cover.textContent = item.title;
+    title.textContent = item.title; open.textContent = '打开作品';
     open.onclick = () => { switchWork(item); show('write'); };
+    coverButton.textContent = item.cover ? 'AI 重做封面' : 'AI 制作封面';
+    coverButton.onclick = () => openCoverWork(item);
     rename.textContent = '改名';
     rename.onclick = () => openRenameWork(item);
     archive.textContent = '归档';
@@ -2168,7 +2747,7 @@ function renderBooks() {
     remove.textContent = '删除'; remove.className = 'danger';
     remove.onclick = () => deleteActiveWork(item);
     actions.className = 'book-actions';
-    actions.append(open,rename,archive,remove);
+    actions.append(open,coverButton,rename,archive,remove);
     details.append(title,actions); card.append(cover,details); return card;
   });
   if (!cards.length) {
@@ -2182,6 +2761,204 @@ function renderBooks() {
   el('booksFirst').disabled = el('booksPrevious').disabled = booksPage === 0;
   el('booksNext').disabled = el('booksLast').disabled = booksPage === totalPages - 1;
 }
+function coverPlansFor(item) {
+  const saved = workspace['plans:' + item.id];
+  if (Array.isArray(saved)) return saved;
+  if (work?.id === item.id) return plans;
+  return item.id === 'sample'
+    ? ['林照收到失踪父亲留下的信，回到旧港追查钟楼停摆的原因。','林照在旧港调查停摆的钟楼与父亲留下的铜印，逐步揭开港口旧案。']
+    : [];
+}
+function coverBasisFor(item) {
+  const saved = coverPlansFor(item);
+  return {
+    title:item.title,
+    synopsis:String(saved[0] || '').trim(),
+    outline:String(saved[1] || '').trim()
+  };
+}
+function renderCoverPreview() {
+  const image = el('coverPreviewImage'), empty = el('coverPreviewEmpty');
+  const source = coverDraftImage || coverTarget?.cover || '';
+  image.hidden = !source;
+  empty.hidden = Boolean(source);
+  if (source) image.src = source;
+  else image.removeAttribute('src');
+  el('saveCover').disabled = !coverDraftImage || coverSaving;
+  el('removeCover').hidden = !coverTarget?.cover || coverSaving;
+}
+function openCoverWork(item) {
+  coverRequest?.abort();
+  coverRequest = null;
+  coverTarget = item;
+  coverDraftImage = '';
+  coverSaving = false;
+  const basis = coverBasisFor(item);
+  el('coverWorkTitle').textContent = '《' + item.title + '》';
+  el('coverBasis').textContent = [
+    '小说名字\n' + basis.title,
+    '故事梗概\n' + (basis.synopsis || '尚未保存，将主要依据书名和全书大纲生成。'),
+    '全书大纲\n' + (basis.outline || '尚未保存，将主要依据书名和故事梗概生成。')
+  ].join('\n\n');
+  el('coverPromptExtra').value = '';
+  el('coverStatus').textContent = item.cover
+    ? '当前已有封面。可以重新生成并替换，也可以直接移除。'
+    : '生成会调用设置中的封面图片模型，可能消耗额度或产生费用。';
+  renderCoverPreview();
+  coverDialog.showModal();
+}
+function novelCoverPrompt(item) {
+  const basis = coverBasisFor(item);
+  const extra = el('coverPromptExtra').value.trim();
+  return [
+    'Create an original, premium vertical Chinese novel cover illustration in a 2:3 aspect ratio.',
+    'Art direction: cinematic editorial illustration, sophisticated color palette, strong focal subject, layered atmosphere, tactile paper texture, suitable for a modern Chinese web-novel bookshelf.',
+    'Do not render any words, letters, title typography, logos, watermarks, publisher marks, UI, book mockups, or frames. Leave the lower area visually calm for exact Chinese title typography added by the application.',
+    'Do not imitate any existing book cover, film still, recognizable character, artist signature, or copyrighted visual identity.',
+    'Book title, for conceptual inspiration only: ' + basis.title,
+    'Story synopsis: ' + (basis.synopsis || 'Not provided.'),
+    'Full-book outline: ' + (basis.outline || 'Not provided.'),
+    extra ? 'Additional art direction from the author: ' + extra : 'Additional art direction: none.',
+    'Use concrete visual storytelling from the supplied synopsis and outline. Avoid generic AI robots, glowing brains, neon circuitry, stock corporate imagery, illegible writing, malformed faces, extra limbs, and collage clutter.'
+  ].join('\n\n');
+}
+function loadImageElement(source) {
+  return new Promise((resolve,reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('无法读取生成的封面图片'));
+    image.src = source;
+  });
+}
+function wrapCoverTitle(context,text,maxWidth,maxLines) {
+  const characters = Array.from(String(text || '未命名作品').trim() || '未命名作品');
+  const lines = [];
+  let current = '';
+  for (const character of characters) {
+    const next = current + character;
+    if (current && context.measureText(next).width > maxWidth && lines.length < maxLines - 1) {
+      lines.push(current);
+      current = character;
+    } else current = next;
+  }
+  if (current) lines.push(current);
+  return lines.slice(0,maxLines);
+}
+async function composeNovelCover(source,title) {
+  const image = await loadImageElement(source);
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 1260;
+  const context = canvas.getContext('2d');
+  const scale = Math.max(canvas.width / image.naturalWidth,canvas.height / image.naturalHeight);
+  const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+  context.drawImage(image,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+  const gradient = context.createLinearGradient(0,canvas.height * .55,0,canvas.height);
+  gradient.addColorStop(0,'rgba(16,22,19,0)');
+  gradient.addColorStop(.55,'rgba(16,22,19,.66)');
+  gradient.addColorStop(1,'rgba(16,22,19,.94)');
+  context.fillStyle = gradient;
+  context.fillRect(0,canvas.height * .55,canvas.width,canvas.height * .45);
+  context.font = '700 66px "Noto Serif SC","Songti SC",SimSun,serif';
+  context.textAlign = 'left';
+  context.textBaseline = 'bottom';
+  const lines = wrapCoverTitle(context,title,canvas.width - 128,3);
+  context.fillStyle = '#f8eed8';
+  context.shadowColor = 'rgba(0,0,0,.5)';
+  context.shadowBlur = 10;
+  const lineHeight = 84;
+  lines.forEach((line,index) => {
+    context.fillText(line,64,canvas.height - 88 - (lines.length - index - 1) * lineHeight);
+  });
+  context.shadowBlur = 0;
+  context.fillStyle = '#d8b779';
+  context.fillRect(64,canvas.height - 62,86,4);
+  let dataUrl = canvas.toDataURL('image/webp',.9);
+  if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg',.9);
+  return dataUrl;
+}
+async function generateNovelCover() {
+  if (!coverTarget || coverRequest) return;
+  const controller = new AbortController();
+  coverRequest = controller;
+  const button = el('generateCover');
+  button.disabled = true;
+  button.textContent = '正在生成…';
+  el('coverStatus').innerHTML = '<span class="cover-spinner" aria-hidden="true"></span>正在依据书名、故事梗概和全书大纲生成封面，可能需要一到数分钟…';
+  try {
+    const response = await fetch('/api/ai/cover',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({prompt:novelCoverPrompt(coverTarget)}),
+      signal:controller.signal
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || '封面生成失败');
+    coverDraftImage = await composeNovelCover(result.image,coverTarget.title);
+    renderCoverPreview();
+    el('coverStatus').textContent = '封面已生成。可先预览，再保存到书架。';
+  } catch (error) {
+    if (!controller.signal.aborted) el('coverStatus').textContent = error.message;
+  } finally {
+    if (coverRequest === controller) coverRequest = null;
+    button.disabled = false;
+    button.textContent = '生成封面';
+  }
+}
+async function saveCoverToWork(cover) {
+  if (!coverTarget || coverSaving) return;
+  const target = coverTarget;
+  const nextWorks = works.map(item => {
+    if (item.id !== target.id) return item;
+    if (cover) return {...item,cover};
+    const { cover:removed, ...withoutCover } = item;
+    return withoutCover;
+  });
+  coverSaving = true;
+  el('saveCover').disabled = el('removeCover').disabled = true;
+  el('coverStatus').textContent = cover ? '正在保存封面到本机…' : '正在移除封面…';
+  try {
+    if (!await persist('works',nextWorks)) {
+      el('coverStatus').textContent = '保存失败，可以重试。';
+      return;
+    }
+    works.splice(0,works.length,...nextWorks);
+    const updated = works.find(item => item.id === target.id);
+    if (work?.id === target.id) work = updated || work;
+    coverTarget = updated || target;
+    if (cover) {
+      coverDraftImage = '';
+      renderBooks();
+      el('coverStatus').textContent = '封面已保存到本机书架。';
+      notify('《' + target.title + '》封面已保存');
+    } else {
+      coverDraftImage = '';
+      renderBooks();
+      el('coverStatus').textContent = '封面已移除，作品文字封面已恢复。';
+      notify('已移除《' + target.title + '》的封面');
+    }
+    renderCoverPreview();
+  } finally {
+    coverSaving = false;
+    el('saveCover').disabled = !coverDraftImage;
+    el('removeCover').disabled = false;
+  }
+}
+el('generateCover').onclick = generateNovelCover;
+el('saveCover').onclick = () => { if (coverDraftImage) saveCoverToWork(coverDraftImage); };
+el('removeCover').onclick = () => saveCoverToWork('');
+el('closeCoverDialog').onclick = () => coverDialog.close();
+el('openCoverSettings').onclick = () => {
+  coverDialog.close();
+  show('settings');
+  setTimeout(() => el('coverModel').focus(),0);
+};
+coverDialog.addEventListener('close',() => {
+  coverRequest?.abort();
+  coverRequest = null;
+  coverTarget = null;
+  coverDraftImage = '';
+});
 function moveBooksPage(next) {
   booksPage = next;
   renderBooks();
@@ -2196,6 +2973,7 @@ async function archiveWork(item) {
     ...item,
     archivedAt:new Date().toISOString(),
     chapters:structuredClone(workspace['chapters:' + item.id] ?? defaultChaptersFor(item.id)),
+    volumes:structuredClone(workspace['volumes:' + item.id] ?? defaultVolumesFor(item.id)),
     plans:structuredClone(workspace['plans:' + item.id] ?? [])
   };
   const nextArchive = [snapshot,...archivedWorks];
@@ -2237,13 +3015,6 @@ el('createWork').onclick = async () => {
   booksPage = Math.floor((works.length - 1) / booksPerPage);
   renderBooks(); switchWork(item); show('plan');
 };
-function decodeBook(buffer) {
-  const bytes = new Uint8Array(buffer);
-  if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder('utf-16le').decode(bytes);
-  if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder('utf-16be').decode(bytes);
-  try { return new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
-  catch { return new TextDecoder('gb18030').decode(bytes); }
-}
 function splitBook(raw) {
   const chapters = [];
   let title = '前言', body = [];
@@ -2262,10 +3033,44 @@ function splitBook(raw) {
   return chapters;
 }
 let analysisBooks = workspace.analyses ?? [], analyzing = false, batchAnalysis = false, stopRequested = false;
+let analysesLoaded = workspace.analyses !== undefined;
+let archivedAnalysesLoaded = workspace.archivedAnalyses !== undefined;
 let analysisBookId = analysisBooks[0]?.id, analysisChapterIndex = 0, renderedChapterBook;
 let analysisBookPage = 1;
 const analysisBookPageSize = 6;
 const pendingChapterResults = new Map();
+async function ensureAnalysesLoaded() {
+  if (analysesLoaded) return;
+  el('analysisImportStatus').textContent = '正在加载已拆书籍…';
+  try {
+    analysisBooks = await loadWorkspaceDataset('analyses');
+    analysesLoaded = true;
+    el('analysisImportStatus').textContent = '';
+    if (page === 'analysis') {
+      resetAnalysisBookBrowser(analysisBooks[0]?.id);
+      refreshAnalysis();
+    }
+  } catch (error) {
+    el('analysisImportStatus').textContent = '拆书数据加载失败。' + error.message;
+    notify('拆书数据加载失败，请刷新后重试。');
+    throw error;
+  }
+}
+async function ensureArchivedAnalysesLoaded() {
+  if (archivedAnalysesLoaded) return;
+  const archived = await loadWorkspaceDataset('archivedAnalyses');
+  archivedAnalyses.splice(0,archivedAnalyses.length,...archived);
+  archivedAnalysesLoaded = true;
+}
+async function ensureArchiveDatasets() {
+  try {
+    await Promise.all([ensureArchivedSourcesLoaded(),ensureArchivedAnalysesLoaded()]);
+    if (page === 'archive') renderArchive();
+  } catch (error) {
+    notify('归档数据加载失败，请刷新后重试。');
+    throw error;
+  }
+}
 function chapterResultKey(book, index) { return JSON.stringify([book.id,index]); }
 function pendingChapterResult(book,index) { return book ? pendingChapterResults.get(chapterResultKey(book,index)) : undefined; }
 function warnUnsavedChapter(event) {
@@ -2297,7 +3102,7 @@ function refreshAnalysis(message) {
   el('analysisBookActions').hidden = !book;
   el('archiveAnalysisBook').disabled = el('deleteAnalysisBook').disabled = analyzing || !book;
   el('analysisCurrentTitle').textContent = chapter?.title || '逐章分析';
-  el('analysisProgress').textContent = message || (book ? '已分析 ' + done + ' / ' + book.chapters.length + ' 节' : '请选择一个 TXT 文件。');
+  el('analysisProgress').textContent = message || (book ? '已分析 ' + done + ' / ' + book.chapters.length + ' 节' : '请导入或选择一本小说。');
   const original = el('analysisOriginal');
   if (original.textContent !== (chapter?.text || '')) original.textContent = chapter?.text || '';
   showAnalysisResult('Chapter',book,pending ?? chapter?.result,!pending);
@@ -2306,7 +3111,7 @@ function refreshAnalysis(message) {
   el('retryChapterSave').disabled = analyzing;
   showAnalysisResult('Opening',book,book?.opening);
   showAnalysisResult('Book',book,book?.report);
-  el('analysisFile').disabled = analyzing;
+  el('analysisFile').disabled = el('analysisUrl').disabled = el('importAnalysisUrl').disabled = analyzing;
   const hasPending = book?.chapters.some((_,i) => pendingChapterResult(book,i));
   el('analyzeAll').disabled = analyzing || !book || (done === book.chapters.length && !hasPending);
   el('analyzeOne').disabled = analyzing || !chapter || Boolean(pending);
@@ -2432,21 +3237,46 @@ async function runAnalysis(action, {batch = false, status = '正在调用模型�
   catch (error) { message = error.message + ' 已保存的结果仍可查看。'; }
   finally { analyzing = false; batchAnalysis = false; refreshAnalysis(message); }
 }
+async function saveImportedAnalysisBook(result) {
+  await ensureAnalysesLoaded();
+  const chapters = splitBook(result.text);
+  if (!chapters.length) throw new Error('这个文件没有可识别的小说正文。');
+  const book = {id:crypto.randomUUID(),title:result.title || '未命名小说',chapters};
+  const next = [...analysisBooks,book];
+  if (!await persist('analyses',next)) throw new Error('无法保存导入结果。');
+  analysisBooks = next;
+  resetAnalysisBookBrowser(book.id);
+  el('analysisImportStatus').textContent = '已导入 ' + (result.format || '小说') + ' · ' + chapters.length + ' 节。';
+  return '已导入 ' + chapters.length + ' 节。' + (openingChapters(book).length < 3 ? '黄金三章深析需要至少三章正文。' : '');
+}
 el('analysisFile').onchange = event => {
   const file = event.target.files[0];
   if (!file) return;
+  el('analysisImportStatus').textContent = '正在读取并识别文件…';
   return runAnalysis(async () => {
     try {
-      const chapters = splitBook(decodeBook(await file.arrayBuffer()));
-      if (!chapters.length) throw new Error('这个 TXT 没有可识别的正文。');
-      const book = {id:crypto.randomUUID(),title:file.name,chapters};
-      const next = [...analysisBooks,book];
-      if (!await persist('analyses',next)) throw new Error('无法保存导入结果。');
-      analysisBooks = next;
-      resetAnalysisBookBrowser(book.id);
-      return '已导入 ' + chapters.length + ' 节。' + (openingChapters(book).length < 3 ? '黄金三章深析需要至少三章正文。' : '');
-    } finally { event.target.value = ''; }
-  }, {status:'正在读取 TXT…'});
+      return await saveImportedAnalysisBook(await requestBookImport({ file }));
+    } catch (error) {
+      el('analysisImportStatus').textContent = error.message;
+      throw error;
+    } finally {
+      event.target.value = '';
+    }
+  }, {status:'正在读取小说文件…'});
+};
+el('analysisUrlForm').onsubmit = event => {
+  event.preventDefault();
+  const url = el('analysisUrl').value.trim();
+  if (!url) return;
+  el('analysisImportStatus').textContent = '正在读取在线小说页面…';
+  return runAnalysis(async () => {
+    try {
+      return await saveImportedAnalysisBook(await requestBookImport({ url }));
+    } catch (error) {
+      el('analysisImportStatus').textContent = error.message;
+      throw error;
+    }
+  }, {status:'正在读取在线小说…'});
 };
 async function requestAnalysis(mode, content) {
   const body = JSON.stringify({mode,content});
@@ -2457,6 +3287,7 @@ async function requestAnalysis(mode, content) {
   return result.text;
 }
 async function saveAnalysis(book) {
+  await ensureAnalysesLoaded();
   const next = analysisBooks.map(item => item.id === book.id ? book : item);
   if (!await persist('analyses',next)) throw new Error('无法保存分析结果，请重试。');
   analysisBooks = next;
@@ -2526,6 +3357,7 @@ el('analyzeBook').onclick = () => runAnalysis(async () => {
 async function archiveSelectedAnalysis() {
   const book = selectedAnalysis();
   if (!book || analyzing) return;
+  await ensureArchivedAnalysesLoaded();
   const snapshot = { ...book, archivedAt:new Date().toISOString() };
   if (!await persist('archivedAnalyses',[snapshot,...archivedAnalyses])) return;
   const next = analysisBooks.filter(item => item.id !== book.id);
@@ -2575,9 +3407,13 @@ function archiveEmpty(message) {
   return empty;
 }
 async function restoreArchivedWork(snapshot) {
-  const { archivedAt, chapters:archivedChapters, plans:archivedPlans = [], ...item } = snapshot;
+  const { archivedAt, chapters:archivedChapters, volumes:archivedVolumes, plans:archivedPlans = [], ...item } = snapshot;
   const restoredChapters = archivedChapters?.length ? archivedChapters : defaultChaptersFor(item.id);
+  const restoredVolumes = Array.isArray(archivedVolumes) && archivedVolumes.length
+    ? archivedVolumes
+    : defaultVolumesFor(item.id);
   if (!await persist('chapters:' + item.id,restoredChapters) ||
+      !await persist('volumes:' + item.id,restoredVolumes) ||
       !await persist('plans:' + item.id,archivedPlans)) return;
   const nextWorks = [...works,item];
   if (!await persist('works',nextWorks)) return;
@@ -2609,6 +3445,7 @@ async function deleteArchivedWork(snapshot) {
 }
 async function restoreArchivedSource(snapshot) {
   const { archivedAt, ...item } = snapshot;
+  await ensureFullSourcesLoaded();
   if (!await persist('sources',[item,...imported])) return;
   const nextArchive = archivedSources.filter(entry => entry !== snapshot);
   if (!await persist('archivedSources',nextArchive)) {
@@ -2630,6 +3467,7 @@ async function deleteArchivedSource(snapshot) {
 }
 async function restoreArchivedAnalysis(snapshot) {
   const { archivedAt, ...item } = snapshot;
+  await ensureAnalysesLoaded();
   if (!await persist('analyses',[item,...analysisBooks])) return;
   const nextArchive = archivedAnalyses.filter(entry => entry.id !== item.id);
   if (!await persist('archivedAnalyses',nextArchive)) {
@@ -2691,12 +3529,32 @@ const rankingMeta = {
     subtitle:'七猫武侠仙侠分类按点击热度展示',
     url:'https://www.qimao.com/shuku/a-205-a-a-a-a-a-click-1/'
   },
-  'fanqie-male':{
+  ...Object.fromEntries([
+    ['fanqie-male','1141','西方奇幻'],
+    ['fanqie-male-east-xianxia','1140','东方仙侠'],
+    ['fanqie-male-scifi-apocalypse','8','科幻末世'],
+    ['fanqie-male-urban-daily','261','都市日常'],
+    ['fanqie-male-urban-cultivation','124','都市修真'],
+    ['fanqie-male-urban-high-martial','1014','都市高武'],
+    ['fanqie-male-history-ancient','273','历史古代'],
+    ['fanqie-male-war-god-son-in-law','27','战神赘婿'],
+    ['fanqie-male-urban-farming','263','都市种田'],
+    ['fanqie-male-traditional-fantasy','258','传统玄幻'],
+    ['fanqie-male-history-brainhole','272','历史脑洞'],
+    ['fanqie-male-mystery-brainhole','539','悬疑脑洞'],
+    ['fanqie-male-urban-brainhole','262','都市脑洞'],
+    ['fanqie-male-fantasy-brainhole','257','玄幻脑洞'],
+    ['fanqie-male-suspense-supernatural','751','悬疑灵异'],
+    ['fanqie-male-war-spy','504','抗战谍战'],
+    ['fanqie-male-games-sports','746','游戏体育'],
+    ['fanqie-male-anime-derivative','718','动漫衍生'],
+    ['fanqie-male-derivative','1016','男频衍生']
+  ].map(([id,categoryId,name]) => [id,{
     source:'番茄小说',
-    title:'番茄小说 · 男频热榜',
-    subtitle:'番茄小说男频都市热榜',
-    url:'https://fanqienovel.com/rank'
-  },
+    title:'番茄小说 · 男频 · ' + name,
+    subtitle:'番茄男频阅读榜 · ' + name + '分类',
+    url:'https://fanqienovel.com/rank/1_2_' + categoryId
+  }])),
   'fanqie-female':{
     source:'番茄小说',
     title:'番茄小说 · 女频热榜',
@@ -2705,33 +3563,129 @@ const rankingMeta = {
   },
   'qidian-yuepiao':{
     source:'起点读书',
-    title:'起点读书 · 男频月票榜',
-    subtitle:'起点男频作品月度月票排行',
-    url:'https://m.qidian.com/rank/yuepiao/?chn=10'
+    title:'起点读书 · 月榜',
+    subtitle:'起点月票榜，按月票投出数量排序',
+    url:'https://www.qidian.com/rank/yuepiao/chn0/'
   },
   'qidian-hotsales':{
     source:'起点读书',
-    title:'起点读书 · 男频热销榜',
-    subtitle:'起点男频作品近期热销排行',
-    url:'https://m.qidian.com/rank/hotsales/?chn=10'
+    title:'起点读书 · 畅销榜',
+    subtitle:'起点近期畅销作品排行',
+    url:'https://www.qidian.com/rank/hotsales/'
   },
-  'zhulang-weekly':{
-    source:'逐浪小说',
-    title:'逐浪小说 · 周点击榜',
-    subtitle:'逐浪全站作品本周点击排行',
-    url:'https://www.zhulang.com/rank/visit/class/all/type/1.html'
+  'qidian-newfans':{
+    source:'起点读书',
+    title:'起点读书 · 书友榜',
+    subtitle:'起点作品书友活跃与互动排行',
+    url:'https://www.qidian.com/rank/newfans/'
   },
-  'zhulang-monthly':{
-    source:'逐浪小说',
-    title:'逐浪小说 · 月点击榜',
-    subtitle:'逐浪全站作品本月点击排行',
-    url:'https://www.zhulang.com/rank/visit/class/all/type/2.html'
+  'qidian-collect':{
+    source:'起点读书',
+    title:'起点读书 · 收藏榜',
+    subtitle:'起点作品历史累计收藏排行',
+    url:'https://www.qidian.com/rank/collect/'
   },
-  'zhulang-total':{
+  'qidian-female':{
+    source:'起点女生',
+    title:'起点女生 · 女生榜',
+    subtitle:'起点女生频道榜单首页，综合榜取女生畅销榜',
+    url:'https://www.qdmm.com/rank/'
+  },
+  'qidian-female-yuepiao':{
+    source:'起点女生',
+    title:'起点女生 · 女生月票榜',
+    subtitle:'起点女生作品月度月票排行',
+    url:'https://www.qdmm.com/rank/yuepiao/'
+  },
+  'qidian-female-hot':{
+    source:'起点女生',
+    title:'起点女生 · 女生热门榜',
+    subtitle:'起点女生热门单订作品排行',
+    url:'https://www.qdmm.com/rank/subscr/'
+  },
+  'zhulang-male':{
     source:'逐浪小说',
-    title:'逐浪小说 · 总点击榜',
-    subtitle:'逐浪全站作品累计点击排行',
-    url:'https://www.zhulang.com/rank/visit/class/all/type/3.html'
+    title:'逐浪小说 · 男频榜单',
+    subtitle:'逐浪官网首页男频作品排行',
+    url:'https://www.zhulang.com/'
+  },
+  'zhulang-female':{
+    source:'逐浪小说',
+    title:'逐浪小说 · 女频榜单',
+    subtitle:'逐浪官网首页女频作品排行',
+    url:'https://www.zhulang.com/'
+  },
+  'zhulang-hot':{
+    source:'逐浪小说',
+    title:'逐浪小说 · 热销榜',
+    subtitle:'逐浪官网首页热销作品排行',
+    url:'https://www.zhulang.com/'
+  },
+  'zhulang-collection':{
+    source:'逐浪小说',
+    title:'逐浪小说 · 收藏榜',
+    subtitle:'逐浪作品收藏数量排行',
+    url:'https://www.zhulang.com/rank/collection.html'
+  },
+  'zhulang-reward':{
+    source:'逐浪小说',
+    title:'逐浪小说 · 打赏榜',
+    subtitle:'逐浪作品打赏排行',
+    url:'https://www.zhulang.com/rank/reward.html'
+  },
+  'zhulang-flower':{
+    source:'逐浪小说',
+    title:'逐浪小说 · 鲜花榜',
+    subtitle:'逐浪作品鲜花排行',
+    url:'https://www.zhulang.com/rank/flower.html'
+  },
+  '17k-subscribe-male':{
+    source:'17K小说',
+    title:'17K小说 · 畅销榜 · 男生',
+    subtitle:'17K本周男生作品订阅金额排行',
+    url:'https://www.17k.com/top/refactor/top100/01_subscribe/01_subscribe__top_100_pc.html'
+  },
+  '17k-subscribe-female':{
+    source:'17K小说',
+    title:'17K小说 · 畅销榜 · 女生',
+    subtitle:'17K本周女生作品订阅金额排行',
+    url:'https://www.17k.com/top/refactor/top100/01_subscribe/01_subscribe__top_100_pc.html'
+  },
+  '17k-recommend-male':{
+    source:'17K小说',
+    title:'17K小说 · 推荐票榜 · 男生',
+    subtitle:'17K男生作品推荐票排行',
+    url:'https://www.17k.com/top/refactor/top100/14_recommend/14_recommend_top_100_pc.html'
+  },
+  '17k-recommend-female':{
+    source:'17K小说',
+    title:'17K小说 · 推荐票榜 · 女生',
+    subtitle:'17K女生作品推荐票排行',
+    url:'https://www.17k.com/top/refactor/top100/14_recommend/14_recommend_top_100_pc.html'
+  },
+  '17k-popularity-male':{
+    source:'17K小说',
+    title:'17K小说 · 人气榜 · 男生',
+    subtitle:'17K男生作品人气排行',
+    url:'https://www.17k.com/top/refactor/top100/18_popularityListScore/18_popularityListScore_top_100_pc.html'
+  },
+  '17k-popularity-female':{
+    source:'17K小说',
+    title:'17K小说 · 人气榜 · 女生',
+    subtitle:'17K女生作品人气排行',
+    url:'https://www.17k.com/top/refactor/top100/18_popularityListScore/18_popularityListScore_top_100_pc.html'
+  },
+  '17k-bookshelf-male':{
+    source:'17K小说',
+    title:'17K小说 · 收藏榜 · 男生',
+    subtitle:'17K男生作品收藏排行',
+    url:'https://www.17k.com/top/refactor/top100/10_bookshelf/10_bookshelf_top_100_pc.html'
+  },
+  '17k-bookshelf-female':{
+    source:'17K小说',
+    title:'17K小说 · 收藏榜 · 女生',
+    subtitle:'17K女生作品收藏排行',
+    url:'https://www.17k.com/top/refactor/top100/10_bookshelf/10_bookshelf_top_100_pc.html'
   },
   'feilu-popular':{
     source:'飞卢小说',
@@ -2793,6 +3747,7 @@ const rankingSourceLabels = {
   fanqie:'番茄小说',
   qidian:'起点读书',
   zhulang:'逐浪小说',
+  '17k':'17K小说',
   feilu:'飞卢小说',
   shuqi:'书旗小说'
 };
